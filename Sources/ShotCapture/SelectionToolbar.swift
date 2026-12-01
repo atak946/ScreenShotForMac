@@ -173,8 +173,8 @@ final class SelectionToolbar: NSView {
     }
 }
 
-private extension QuickMarkupTool {
-    var symbol: String {
+extension QuickMarkupTool {
+    fileprivate var symbol: String {
         switch self {
         case .rectangle: "rectangle"
         case .ellipse: "circle"
@@ -184,7 +184,7 @@ private extension QuickMarkupTool {
         }
     }
 
-    var tooltip: String {
+    fileprivate var tooltip: String {
         switch self {
         case .rectangle: String(localized: "Rectangle", bundle: .module)
         case .ellipse: String(localized: "Oval", bundle: .module)
