@@ -4,7 +4,7 @@ import ShotCore
 /// Content view of one area-selection overlay window. Shows the frozen snapshot (if any)
 /// as its layer contents, with selection chrome, size pill, toolbar and magnifier on top.
 @MainActor
-final class AreaSelectionView: OverlayInputView {
+final class AreaSelectionView: OverlayInputView, NSTextFieldDelegate {
     private static let edgeMargin: CGFloat = DS.Space.xs
     private static let toolbarGap: CGFloat = DS.Space.s
     private static let sizePillOffset: CGFloat = 14
@@ -22,11 +22,29 @@ final class AreaSelectionView: OverlayInputView {
         didSet { toolbar.onQuickAction = onQuickAction }
     }
 
+    var onToolSelected: ((QuickMarkupTool) -> Void)? {
+        didSet { toolbar.onToolSelected = onToolSelected }
+    }
+
+    var onCycleColor: (() -> Void)? {
+        didSet { toolbar.onCycleColor = onCycleColor }
+    }
+
+    var onUndo: (() -> Void)? {
+        didSet { toolbar.onUndo = onUndo }
+    }
+
+    /// Horizontal padding NSTextField puts before its text; offsets the editor so typed text
+    /// sits exactly where the burned-in text will be drawn.
+    private static let textFieldInset: CGFloat = 2
+    private static let minimumTextFieldWidth: CGFloat = 40
+
     private let surface: SelectionSurface
     private let chrome: SelectionChromeView
     private let magnifier: MagnifierView
     private let sizePill = OverlayPill()
     private let toolbar = SelectionToolbar()
+    private var textField: NSTextField?
 
     init(surface: SelectionSurface) {
         self.surface = surface
@@ -42,6 +60,7 @@ final class AreaSelectionView: OverlayInputView {
             layer?.contentsScale = snapshot.scale
         }
         chrome.autoresizingMask = [.width, .height]
+        chrome.globalOrigin = surface.frame.origin
         magnifier.isHidden = true
         toolbar.isHidden = true
         [chrome, magnifier, sizePill, toolbar].forEach(addSubview)
@@ -56,11 +75,59 @@ final class AreaSelectionView: OverlayInputView {
         chrome.selection = state.selection.map(toLocal)
         chrome.highlight = state.highlight.map(toLocal)
         chrome.showsHandles = state.isEditing
+        chrome.marks = state.marks
         chrome.needsDisplay = true
 
+        toolbar.setMarkup(
+            enabled: state.allowsMarkup,
+            tool: state.markupTool,
+            color: state.markupColor,
+            canUndo: state.canUndo
+        )
+        textField?.textColor = state.markupColor
         updateSizePill(selection: chrome.selection, cursor: isCursorHere && state.showsSizeLabel ? localCursor : nil)
         updateToolbar(selection: state.isEditing ? chrome.selection : nil)
         updateMagnifier(enabled: state.showsMagnifier && isCursorHere, cursor: state.cursor)
+    }
+
+    // MARK: - Text editing
+
+    /// Shows an inline text editor whose top-left corner is at `point` (global points).
+    func beginTextEditing(at point: CGPoint, color: NSColor) {
+        _ = endTextEditing()
+        let field = NSTextField(string: "")
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.font = QuickMarkRenderer.font
+        field.textColor = color
+        field.cell?.wraps = false
+        field.cell?.isScrollable = true
+        field.delegate = self
+        let height = ceil(NSAttributedString(string: " ", attributes: QuickMarkRenderer.textAttributes(color: color)).size().height)
+        let local = toLocal(point)
+        field.frame = CGRect(
+            x: local.x - Self.textFieldInset,
+            y: local.y - height,
+            width: Self.minimumTextFieldWidth,
+            height: height
+        )
+        addSubview(field, positioned: .below, relativeTo: toolbar)
+        textField = field
+        window?.makeKey()
+        window?.makeFirstResponder(field)
+        (field.currentEditor() as? NSTextView)?.insertionPointColor = color
+    }
+
+    /// Removes the inline editor and returns what was typed (nil when none was open).
+    func endTextEditing() -> String? {
+        guard let field = textField else { return nil }
+        let text = field.stringValue
+        textField = nil
+        field.delegate = nil
+        field.removeFromSuperview()
+        window?.makeFirstResponder(self)
+        return text
     }
 
     /// Live W×H pill above-right of the cursor (the magnifier sits below-right).
@@ -119,6 +186,14 @@ final class AreaSelectionView: OverlayInputView {
 
     private func toLocal(_ rect: CGRect) -> CGRect {
         rect.offsetBy(dx: -surface.frame.minX, dy: -surface.frame.minY)
+    }
+
+    /// Grows the inline text editor with its content.
+    func controlTextDidChange(_ notification: Notification) {
+        guard let field = textField else { return }
+        let attributes = QuickMarkRenderer.textAttributes(color: field.textColor ?? .white)
+        let width = NSAttributedString(string: field.stringValue + "  ", attributes: attributes).size().width
+        field.frame.size.width = max(Self.minimumTextFieldWidth, ceil(width) + Self.textFieldInset * 2)
     }
 
     /// Places the loupe below-right of the cursor, flipping to stay on screen.

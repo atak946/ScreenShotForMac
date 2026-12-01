@@ -8,6 +8,10 @@ final class SelectionChromeView: NSView {
     var selection: CGRect?
     var highlight: CGRect?
     var showsHandles = false
+    /// Quick marks in global points, drawn clipped to the selection.
+    var marks: [QuickMark] = []
+    /// Global origin of this view, used to place `marks`.
+    var globalOrigin: CGPoint = .zero
 
     private static let outerStrokeColor = NSColor.black.withAlphaComponent(0.35)
     private static let highlightFillAlpha: CGFloat = 0.15
@@ -26,11 +30,22 @@ final class SelectionChromeView: NSView {
         path.fill()
 
         if let selection {
+            drawMarks(clippedTo: selection)
             drawSelectionBorder(selection)
             if showsHandles { drawHandles(for: selection) }
         } else if let highlight {
             drawHighlight(highlight)
         }
+    }
+
+    /// Draws the marks as they will appear in the capture: only the part inside the selection.
+    private func drawMarks(clippedTo selection: CGRect) {
+        guard !marks.isEmpty, let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        context.clip(to: selection)
+        context.translateBy(x: -globalOrigin.x, y: -globalOrigin.y)
+        QuickMarkRenderer.draw(marks)
+        context.restoreGState()
     }
 
     /// 1pt white line with a soft dark halo outside so it reads on light and dark content.

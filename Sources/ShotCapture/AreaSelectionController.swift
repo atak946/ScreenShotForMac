@@ -42,6 +42,8 @@ struct AreaSelection {
     let window: WindowInfo?
     /// Copy / Save chosen from the selection toolbar (or ⌘C / ⌘S).
     var quickAction: ExportAction?
+    /// Rectangles, arrows, text… drawn on the frozen screen, to burn into the capture.
+    var marks: [QuickMark] = []
 }
 
 /// A window paired with its frame converted to global AppKit coordinates.
@@ -66,18 +68,25 @@ struct SelectionRenderState {
     var isEditing: Bool
     var showsSizeLabel: Bool
     var showsMagnifier: Bool
+    var marks: [QuickMark] = []
+    var allowsMarkup = false
+    var markupTool: QuickMarkupTool?
+    var markupColor: NSColor = .white
+    var canUndo = false
 }
 
 /// Drives area selection: hover snapping, rubber-band creation, then an editable
 /// selection (move, resize, nudge) confirmed with Return, double-click or the toolbar.
 @MainActor
 final class AreaSelectionController: OverlayInputDelegate {
-    private enum Phase {
+    enum Phase {
         case idle
         case creating(anchor: CGPoint, fromEditing: Bool)
         case editing
         case moving(start: CGPoint, original: CGRect)
         case resizing(SelectionHandle, start: CGPoint, original: CGRect)
+        /// Drawing a quick mark with the active tool (see `+Markup`).
+        case drawing
     }
 
     private static let minimumDragDistance: CGFloat = 3
@@ -87,12 +96,18 @@ final class AreaSelectionController: OverlayInputDelegate {
     private let showMagnifier: Bool
     private let presenter = OverlayPresenter()
     private let locator = ElementLocator()
-    private var views: [AreaSelectionView] = []
+    private(set) var views: [AreaSelectionView] = []
     private var continuation: CheckedContinuation<AreaSelection?, Never>?
 
-    private var phase: Phase = .idle
-    private var selection: CGRect?
-    private var surfaceIndex: Int?
+    let markup = QuickMarkupSession()
+    /// Markup needs frozen pixels: the live (timed) selection has nothing to draw on.
+    let allowsMarkup: Bool
+    /// Open inline text editor: its top-left corner in global points and the view hosting it.
+    var textEdit: (origin: CGPoint, viewIndex: Int)?
+
+    var phase: Phase = .idle
+    private(set) var selection: CGRect?
+    private(set) var surfaceIndex: Int?
     private var cursor: CGPoint = NSEvent.mouseLocation
     private var lastDragPoint: CGPoint = .zero
     private var isSquare = false
@@ -106,6 +121,7 @@ final class AreaSelectionController: OverlayInputDelegate {
         self.surfaces = surfaces
         self.windows = windows
         self.showMagnifier = showMagnifier
+        allowsMarkup = !surfaces.isEmpty && surfaces.allSatisfy { $0.snapshot != nil }
     }
 
     /// Shows the overlays and suspends until the user confirms or cancels.
@@ -125,6 +141,10 @@ final class AreaSelectionController: OverlayInputDelegate {
         isSquare = event.modifiers.contains(.shift)
         guard case .editing = phase, let rect = selection else {
             beginCreating(at: point, fromEditing: false)
+            return
+        }
+        if markupMouseDown(at: point, in: rect) {
+            refresh()
             return
         }
         if event.clickCount >= 2, rect.contains(point) {
@@ -160,6 +180,8 @@ final class AreaSelectionController: OverlayInputDelegate {
         case let .resizing(handle, start, original):
             let delta = CGVector(dx: point.x - start.x, dy: point.y - start.y)
             selection = SelectionGeometry.resize(original, handle: handle, by: delta, within: bounds) ?? selection
+        case .drawing:
+            markup.update(to: point, constrained: isSquare)
         case .idle, .editing:
             break
         }
@@ -172,6 +194,9 @@ final class AreaSelectionController: OverlayInputDelegate {
         case let .creating(_, fromEditing):
             finishCreating(at: event.location, fromEditing: fromEditing)
         case .moving, .resizing:
+            phase = .editing
+        case .drawing:
+            markup.end()
             phase = .editing
         case .idle, .editing:
             break
@@ -198,8 +223,9 @@ final class AreaSelectionController: OverlayInputDelegate {
         case .editing:
             guard let rect = selection else { return .crosshair }
             if let handle = SelectionGeometry.handle(at: point, in: rect) { return handle.cursor }
+            if let cursor = markupCursor(at: point, in: rect) { return cursor }
             return rect.contains(point) ? .openHand : .crosshair
-        case .idle, .creating:
+        case .idle, .creating, .drawing:
             return .crosshair
         }
     }
@@ -211,6 +237,7 @@ final class AreaSelectionController: OverlayInputDelegate {
     // MARK: - Keyboard
 
     func overlayKeyDown(_ event: NSEvent) -> Bool {
+        if let handled = markupKeyDown(event) { return handled }
         switch event.keyCode {
         case KeyCode.escape:
             finish(nil)
@@ -278,8 +305,15 @@ final class AreaSelectionController: OverlayInputDelegate {
     }
 
     private func confirm(_ quickAction: ExportAction? = nil) {
+        commitText()
         guard let rect = selection, let index = surfaceIndex, rect.width >= 1, rect.height >= 1 else { return }
-        finish(AreaSelection(rect: rect, surface: surfaces[index], window: nil, quickAction: quickAction))
+        finish(AreaSelection(
+            rect: rect,
+            surface: surfaces[index],
+            window: nil,
+            quickAction: quickAction,
+            marks: markup.marks
+        ))
     }
 
     // MARK: - Private: hover snapping
@@ -322,6 +356,9 @@ final class AreaSelectionController: OverlayInputDelegate {
             view.onConfirm = { [weak self] in self?.confirm() }
             view.onQuickAction = { [weak self] action in self?.confirm(action) }
             view.onCancel = { [weak self] in self?.finish(nil) }
+            view.onToolSelected = { [weak self] tool in self?.selectTool(tool) }
+            view.onCycleColor = { [weak self] in self?.cycleColor() }
+            view.onUndo = { [weak self] in self?.undoMark() }
             window.contentView = view
             return (window, view)
         }
@@ -331,7 +368,7 @@ final class AreaSelectionController: OverlayInputDelegate {
         refresh()
     }
 
-    private func refresh() {
+    func refresh() {
         let state = renderState
         views.forEach { $0.update(state: state) }
     }
@@ -343,14 +380,19 @@ final class AreaSelectionController: OverlayInputDelegate {
             cursor: cursor,
             isEditing: false,
             showsSizeLabel: false,
-            showsMagnifier: showMagnifier
+            showsMagnifier: showMagnifier,
+            marks: markup.visibleMarks,
+            allowsMarkup: allowsMarkup,
+            markupTool: markup.tool,
+            markupColor: markup.color,
+            canUndo: !markup.marks.isEmpty
         )
         switch phase {
         case .idle:
             state.highlight = hoverRect
         case .creating, .resizing:
             state.showsSizeLabel = selection != nil
-        case .editing:
+        case .editing, .drawing:
             state.isEditing = true
             state.showsMagnifier = false
         case .moving:
