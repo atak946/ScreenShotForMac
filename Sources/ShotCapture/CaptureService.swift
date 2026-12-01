@@ -91,7 +91,8 @@ public final class CaptureService: CaptureServicing {
         return try areaResult(
             rect: selection.rect,
             snapshot: snapshot,
-            sourceApp: selection.window?.appName ?? sourceApp
+            sourceApp: selection.window?.appName ?? sourceApp,
+            marks: selection.marks
         ).with(quickAction: selection.quickAction)
     }
 
@@ -116,11 +117,23 @@ public final class CaptureService: CaptureServicing {
 
     // MARK: - Results
 
-    /// Crops `rect` out of a display snapshot and remembers it as the last area.
-    func areaResult(rect: CGRect, snapshot: DisplaySnapshot, sourceApp: String?) throws -> CaptureResult {
-        guard let image = CoordinateSpace.crop(snapshot.image, globalRect: rect, displayFrame: snapshot.frame) else {
+    /// Crops `rect` out of a display snapshot, burns in any quick marks and remembers it as the last area.
+    func areaResult(
+        rect: CGRect,
+        snapshot: DisplaySnapshot,
+        sourceApp: String?,
+        marks: [QuickMark] = []
+    ) throws -> CaptureResult {
+        guard let cropped = CoordinateSpace.crop(snapshot.image, globalRect: rect, displayFrame: snapshot.frame) else {
             throw CaptureError.captureFailed(String(localized: "The selected area is empty.", bundle: .module))
         }
+        let image = QuickMarkRenderer.render(
+            marks,
+            onto: cropped,
+            globalRect: rect,
+            displayFrame: snapshot.frame,
+            scale: snapshot.scale
+        ) ?? cropped
         if let displayID = snapshot.screen.displayID {
             lastAreaStore.save(LastArea(rect: rect, displayID: displayID))
         }

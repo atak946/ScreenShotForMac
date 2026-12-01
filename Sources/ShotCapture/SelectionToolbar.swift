@@ -11,14 +11,22 @@ final class SelectionToolbar: NSView {
     var onCapture: (() -> Void)?
     var onCancel: (() -> Void)?
     var onQuickAction: ((ExportAction) -> Void)?
+    var onToolSelected: ((QuickMarkupTool) -> Void)?
+    var onCycleColor: (() -> Void)?
+    var onUndo: (() -> Void)?
 
     private let surface = GlassSurfaceView(cornerRadius: height / 2, forceDark: true)
     private let sizeLabel = NSTextField(labelWithString: "")
+    private var toolButtons: [IconButton] = []
+    private var colorButton: IconButton?
+    private var undoButton: IconButton?
+    private var markupViews: [NSView] = []
 
     init() {
         super.init(frame: .zero)
         sizeLabel.font = DS.Font.numeric
         sizeLabel.textColor = .labelColor
+        let markup = makeMarkupControls()
 
         let cancel = IconButton(
             symbol: "xmark",
@@ -46,10 +54,11 @@ final class SelectionToolbar: NSView {
             action: #selector(saveClicked)
         )
 
-        let stack = NSStackView(views: [sizeLabel, cancel, copy, save, capture])
+        let stack = NSStackView(views: [sizeLabel] + markup + [cancel, copy, save, capture])
         stack.orientation = .horizontal
         stack.spacing = DS.Space.xs
         stack.setCustomSpacing(DS.Space.s, after: sizeLabel)
+        markupViews = markup
         stack.edgeInsets = NSEdgeInsets(top: 0, left: DS.Space.m + DS.Space.xxs, bottom: 0, right: DS.Space.s - DS.Space.xxs)
         stack.translatesAutoresizingMaskIntoConstraints = false
         surface.translatesAutoresizingMaskIntoConstraints = false
@@ -80,6 +89,69 @@ final class SelectionToolbar: NSView {
         sizeLabel.stringValue = "\(Int(size.width.rounded())) × \(Int(size.height.rounded()))"
     }
 
+    /// Shows or hides the drawing tools and reflects the active tool, color and undo state.
+    func setMarkup(enabled: Bool, tool: QuickMarkupTool?, color: NSColor, canUndo: Bool) {
+        markupViews.forEach { $0.isHidden = !enabled }
+        for (index, button) in toolButtons.enumerated() {
+            button.isSelectedState = tool?.rawValue == index
+        }
+        colorButton?.tint = color
+        undoButton?.isEnabled = canUndo
+        undoButton?.alphaValue = canUndo ? 1 : 0.35
+    }
+
+    private func makeMarkupControls() -> [NSView] {
+        toolButtons = QuickMarkupTool.allCases.map { tool in
+            let button = IconButton(symbol: tool.symbol, tooltip: tool.tooltip, target: self, action: #selector(toolClicked(_:)))
+            button.tag = tool.rawValue
+            return button
+        }
+        let color = IconButton(
+            symbol: "circle.fill",
+            tooltip: String(localized: "Change Color", bundle: .module),
+            target: self,
+            action: #selector(colorClicked)
+        )
+        let undo = IconButton(
+            symbol: "arrow.uturn.backward",
+            tooltip: String(localized: "Undo (⌘Z)", bundle: .module),
+            target: self,
+            action: #selector(undoClicked)
+        )
+        colorButton = color
+        undoButton = undo
+        return [Self.separator()] + toolButtons + [color, undo, Self.separator()]
+    }
+
+    private static func separator() -> NSView {
+        let line = NSBox()
+        line.boxType = .custom
+        line.borderWidth = 0
+        line.fillColor = NSColor.white.withAlphaComponent(0.18)
+        line.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            line.widthAnchor.constraint(equalToConstant: 1),
+            line.heightAnchor.constraint(equalToConstant: 18),
+        ])
+        return line
+    }
+
+    @objc
+    private func toolClicked(_ sender: NSButton) {
+        guard let tool = QuickMarkupTool(rawValue: sender.tag) else { return }
+        onToolSelected?(tool)
+    }
+
+    @objc
+    private func colorClicked() {
+        onCycleColor?()
+    }
+
+    @objc
+    private func undoClicked() {
+        onUndo?()
+    }
+
     @objc
     private func captureClicked() {
         onCapture?()
@@ -98,6 +170,28 @@ final class SelectionToolbar: NSView {
     @objc
     private func cancelClicked() {
         onCancel?()
+    }
+}
+
+extension QuickMarkupTool {
+    fileprivate var symbol: String {
+        switch self {
+        case .rectangle: "rectangle"
+        case .ellipse: "circle"
+        case .arrow: "arrow.up.right"
+        case .pen: "scribble"
+        case .text: "textformat"
+        }
+    }
+
+    fileprivate var tooltip: String {
+        switch self {
+        case .rectangle: String(localized: "Rectangle", bundle: .module)
+        case .ellipse: String(localized: "Oval", bundle: .module)
+        case .arrow: String(localized: "Arrow", bundle: .module)
+        case .pen: String(localized: "Pen", bundle: .module)
+        case .text: String(localized: "Text", bundle: .module)
+        }
     }
 }
 

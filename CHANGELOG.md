@@ -7,6 +7,9 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Quick markup in the area-capture toolbar: draw rectangles, ovals, arrows, freehand lines and text right on the selection before capturing, with a color picker and undo (⌘Z). Marks are burned into the capture and into Copy / Save.
+
 ## [0.1.5] - 2026-11-27
 
 ### Fixed
