@@ -7,6 +7,20 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-30
+
+### Fixed
+- Microphone and camera never worked: the signed app lacked the required entitlements, so macOS refused silently and the app did not appear in System Settings → Privacy & Security.
+- Microphone and system audio are now mixed into one track; many players only played the first one.
+- Recording without the microphone or camera because access is off now shows a message.
+- The discard button asks before deleting the recording.
+- Screenshots and other tools work while a recording is running.
+- A recorded window stays in the picture when it is moved.
+- The end of a video was cut off when nothing moved on screen before stopping.
+- After resuming, changes made on screen during the pause show up right away.
+- Quitting the app while recording lost the video; the recording is now finished and saved first.
+- The recording shortcut now cancels the 3-2-1 countdown instead of being ignored.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added
@@ -121,7 +135,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Automatic updates via Sparkle, published through GitHub Releases.
 - English and Turkish localization.
 
-[Unreleased]: https://github.com/atak946/ScreenShotForMac/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/atak946/ScreenShotForMac/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/atak946/ScreenShotForMac/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/atak946/ScreenShotForMac/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/atak946/ScreenShotForMac/compare/v0.1.5...v0.2.0
 [0.1.5]: https://github.com/atak946/ScreenShotForMac/compare/v0.1.4...v0.1.5
