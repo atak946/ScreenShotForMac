@@ -38,7 +38,7 @@ final class StreamCapture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
             if plan.capturesMicrophone, #available(macOS 15.0, *) {
                 try stream.addStreamOutput(self, type: .microphone, sampleHandlerQueue: queue)
             }
-            try await stream.startCapture()
+            try await stream.startCaptureBridged()
         } catch {
             throw Self.mapError(error)
         }
@@ -53,7 +53,7 @@ final class StreamCapture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         if let stream {
             self.stream = nil
             do {
-                try await stream.stopCapture()
+                try await stream.stopCaptureBridged()
             } catch {
                 // Already stopped (e.g. after a stream error); nothing else to do.
                 Log.recording.info("stopCapture reported: \(error.localizedDescription, privacy: .public)")
@@ -116,5 +116,21 @@ final class StreamCapture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
     static func isUserStopped(_ error: Error) -> Bool {
         let nsError = error as NSError
         return nsError.domain == SCStreamErrorDomain && nsError.code == SCStreamError.Code.userStopped.rawValue
+    }
+}
+
+/// Hand-written bridges: the generated async versions of completion-handler methods without
+/// a result can crash on macOS 15 when built with Xcode 26.
+extension SCStream {
+    fileprivate func startCaptureBridged() async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            startCapture { continuation.resume(with: $0.map { .failure($0) } ?? .success(())) }
+        }
+    }
+
+    fileprivate func stopCaptureBridged() async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            stopCapture { continuation.resume(with: $0.map { .failure($0) } ?? .success(())) }
+        }
     }
 }

@@ -100,13 +100,21 @@ final class MovieWriter: SampleSink, @unchecked Sendable {
         videoInput.markAsFinished()
         audioInputs.values.forEach { $0.markAsFinished() }
         writer.endSession(atSourceTime: end)
-        await writer.finishWriting()
+        await finishWriting()
         guard writer.status == .completed else {
             let reason = writer.error?.localizedDescription ?? String(localized: "unknown error", bundle: .module)
             try? FileManager.default.removeItem(at: url)
             throw CaptureError.captureFailed(String(localized: "Movie writing failed: \(reason)", bundle: .module))
         }
         return max(0, CMTimeSubtract(end, firstVideoTime).seconds)
+    }
+
+    /// Bridged by hand: the generated async version of `finishWriting` crashes on macOS 15
+    /// when built with Xcode 26.
+    private func finishWriting() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            writer.finishWriting { continuation.resume() }
+        }
     }
 
     func discard() {

@@ -17,6 +17,7 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - The pause, stop and discard buttons of the recording controls did nothing when clicked, and neither did the options toolbar (camera, microphone, system audio, clicks, keystrokes) shown while choosing the area.
+- On macOS 15 the app could crash when a recording was stopped or an edited video was exported.
 
 ## [0.2.0] - 2026-12-01
 

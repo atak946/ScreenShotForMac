@@ -67,7 +67,10 @@ struct VideoEditorModelTests {
         }
         input.markAsFinished()
         writer.endSession(atSourceTime: CMTime(value: CMTimeValue(seconds), timescale: 1))
-        await writer.finishWriting()
+        nonisolated(unsafe) let finishing = writer
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            finishing.finishWriting { continuation.resume() }
+        }
         #expect(writer.status == .completed)
     }
 }

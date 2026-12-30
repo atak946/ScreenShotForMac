@@ -14,11 +14,7 @@ enum MP4Exporter {
         session.shouldOptimizeForNetworkUse = true
         session.audioTimePitchAlgorithm = .spectral
         try? FileManager.default.removeItem(at: request.outputURL)
-        if #available(macOS 15.0, *) {
-            try await exportModern(session, to: request.outputURL, progress: progress)
-        } else {
-            try await exportLegacy(session, to: request.outputURL, progress: progress)
-        }
+        try await run(session, to: request.outputURL, progress: progress)
     }
 
     private static func makeComposition(for request: VideoExportRequest) async throws -> AVComposition {
@@ -68,24 +64,9 @@ enum MP4Exporter {
         target.preferredTransform = try await track.load(.preferredTransform)
     }
 
-    @available(macOS 15.0, *)
-    private static func exportModern(
-        _ session: AVAssetExportSession,
-        to url: URL,
-        progress: @escaping @Sendable (Double) -> Void
-    ) async throws {
-        let box = ExportSessionBox(session)
-        let monitor = Task {
-            for await state in box.session.states(updateInterval: 0.1) {
-                if case let .exporting(report) = state { progress(report.fractionCompleted) }
-            }
-        }
-        defer { monitor.cancel() }
-        try await session.export(to: url, as: .mp4)
-        progress(1)
-    }
-
-    private static func exportLegacy(
+    /// Uses the completion handler on every macOS version: the async `export` variants crash
+    /// on macOS 15 when built with Xcode 26.
+    private static func run(
         _ session: AVAssetExportSession,
         to url: URL,
         progress: @escaping @Sendable (Double) -> Void
@@ -101,7 +82,9 @@ enum MP4Exporter {
         }
         defer { poller.cancel() }
         await withTaskCancellationHandler {
-            await session.export()
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                box.session.exportAsynchronously { continuation.resume() }
+            }
         } onCancel: {
             box.session.cancelExport()
         }
