@@ -48,6 +48,13 @@ struct RecordingTarget: Sendable, Equatable {
         )
     }
 
+    /// The same target at a new position; nil when it is no longer (sufficiently) on this display.
+    func moved(to newRect: CGRect) -> RecordingTarget? {
+        let clipped = newRect.integral.intersection(displayFrame)
+        guard !clipped.isNull, clipped.width >= Self.minimumSide, clipped.height >= Self.minimumSide else { return nil }
+        return RecordingTarget(kind: kind, displayID: displayID, displayFrame: displayFrame, rect: clipped, scale: scale)
+    }
+
     var isFullDisplay: Bool {
         if case .display = kind { return true }
         return false

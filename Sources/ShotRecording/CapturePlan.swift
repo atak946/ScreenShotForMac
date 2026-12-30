@@ -6,7 +6,8 @@ import ShotCore
 
 /// Everything needed to configure the SCStream, as plain Sendable values.
 struct CapturePlan: Sendable {
-    let target: RecordingTarget
+    /// Changes only when a recorded window moves; the output size stays fixed.
+    var target: RecordingTarget
     let outputWidth: Int
     let outputHeight: Int
     let framesPerSecond: Int

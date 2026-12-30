@@ -9,7 +9,7 @@ final class RecordingBorderWindow {
     private let window: NSWindow
 
     init(target: RecordingTarget) {
-        let outer = target.rect.insetBy(dx: -Self.outset, dy: -Self.outset).intersection(target.displayFrame)
+        let outer = Self.frame(around: target)
         window = NSWindow(contentRect: outer, styleMask: .borderless, backing: .buffered, defer: false)
         window.level = .screenSaver
         window.isOpaque = false
@@ -20,6 +20,15 @@ final class RecordingBorderWindow {
         window.animationBehavior = .none
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         window.contentView = DashedBorderView(frame: CGRect(origin: .zero, size: outer.size))
+    }
+
+    func move(to target: RecordingTarget) {
+        window.setFrame(Self.frame(around: target), display: true)
+        window.contentView?.needsDisplay = true
+    }
+
+    private static func frame(around target: RecordingTarget) -> CGRect {
+        target.rect.insetBy(dx: -outset, dy: -outset).intersection(target.displayFrame)
     }
 
     func show() {

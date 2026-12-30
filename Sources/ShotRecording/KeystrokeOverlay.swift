@@ -19,13 +19,7 @@ final class KeystrokeOverlay {
 
     init(rect: CGRect, shortcutsOnly: Bool) {
         self.shortcutsOnly = shortcutsOnly
-        let height = min(Self.bandHeight, rect.height)
-        let frame = CGRect(
-            x: rect.minX,
-            y: rect.minY + min(Self.bottomInset, rect.height - height),
-            width: rect.width,
-            height: height
-        )
+        let frame = Self.frame(in: rect)
         window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.level = .screenSaver
         window.isOpaque = false
@@ -44,6 +38,20 @@ final class KeystrokeOverlay {
     /// Window server ID, used to keep this window in the capture.
     var windowID: CGWindowID {
         CGWindowID(window.windowNumber)
+    }
+
+    func move(to rect: CGRect) {
+        window.setFrame(Self.frame(in: rect), display: true)
+    }
+
+    private static func frame(in rect: CGRect) -> CGRect {
+        let height = min(bandHeight, rect.height)
+        return CGRect(
+            x: rect.minX,
+            y: rect.minY + min(bottomInset, rect.height - height),
+            width: rect.width,
+            height: height
+        )
     }
 
     func show() {

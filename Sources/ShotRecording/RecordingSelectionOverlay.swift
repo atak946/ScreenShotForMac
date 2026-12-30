@@ -8,6 +8,16 @@ struct PickableWindow: Sendable, Equatable {
     let frame: CGRect
     let appName: String?
 
+    /// Current frame of a window in global AppKit points; nil when it is closed or off screen.
+    @MainActor
+    static func currentFrame(of windowID: CGWindowID) -> CGRect? {
+        guard let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, windowID) as? [[String: Any]],
+              let entry = list.first, entry[kCGWindowIsOnscreen as String] as? Bool == true,
+              let boundsDict = entry[kCGWindowBounds as String] as? NSDictionary,
+              let bounds = CGRect(dictionaryRepresentation: boundsDict) else { return nil }
+        return RecordingGeometry.appKitRect(fromQuartz: bounds, primaryHeight: RecordingGeometry.primaryScreenHeight)
+    }
+
     /// Normal on-screen windows of other apps, front-most first.
     @MainActor
     static func onScreen() -> [PickableWindow] {

@@ -14,6 +14,8 @@ final class StreamCapture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
     private let retimer = SampleRetimer()
     private let onFailure: @Sendable (Error) -> Void
     private var stream: SCStream?
+    /// Newest frame that arrived while paused. Only touched on `queue`.
+    private var pausedFrame: CMSampleBuffer?
 
     init(sink: SampleSink, onFailure: @escaping @Sendable (Error) -> Void) {
         self.sink = sink
@@ -66,7 +68,32 @@ final class StreamCapture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
     }
 
     func pause() { retimer.pause() }
-    func resume() { retimer.resume() }
+
+    /// Frames only arrive when the screen changes, so a change made during the pause is written
+    /// now; otherwise the old picture would stay until the next change.
+    func resume() {
+        retimer.resume()
+        queue.async { [self] in
+            guard let frame = pausedFrame else { return }
+            pausedFrame = nil
+            let timing = CMSampleTimingInfo(
+                duration: frame.duration, presentationTimeStamp: SampleRetimer.hostNow(), decodeTimeStamp: .invalid
+            )
+            guard let current = try? CMSampleBuffer(copying: frame, withNewTiming: [timing]),
+                  let retimed = retimer.retime(current) else { return }
+            sink.appendVideo(retimed)
+        }
+    }
+
+    /// Applies a moved capture area to the running stream.
+    func update(plan: CapturePlan) async {
+        guard let stream else { return }
+        do {
+            try await stream.updateBridged(CaptureFilterFactory.configuration(for: plan))
+        } catch {
+            Log.recording.error("Capture area not updated: \(error.localizedDescription, privacy: .public)")
+        }
+    }
 
     // MARK: - SCStreamOutput
 
@@ -74,7 +101,9 @@ final class StreamCapture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         guard sampleBuffer.isValid else { return }
         switch type {
         case .screen:
-            guard Self.isCompleteFrame(sampleBuffer), let retimed = retimer.retime(sampleBuffer) else { return }
+            guard Self.isCompleteFrame(sampleBuffer) else { return }
+            pausedFrame = retimer.isPaused ? sampleBuffer : nil
+            guard let retimed = retimer.retime(sampleBuffer) else { return }
             sink.appendVideo(retimed)
         case .audio:
             guard let retimed = retimer.retime(sampleBuffer) else { return }
@@ -125,6 +154,12 @@ extension SCStream {
     fileprivate func startCaptureBridged() async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             startCapture { continuation.resume(with: $0.map { .failure($0) } ?? .success(())) }
+        }
+    }
+
+    fileprivate func updateBridged(_ configuration: SCStreamConfiguration) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            updateConfiguration(configuration) { continuation.resume(with: $0.map { .failure($0) } ?? .success(())) }
         }
     }
 

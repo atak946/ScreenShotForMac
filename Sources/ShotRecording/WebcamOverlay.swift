@@ -50,6 +50,12 @@ final class WebcamOverlay {
     }
 
     /// Idempotent; safe to call from every teardown path.
+    /// Follows a recorded window that moved by `offset`.
+    func move(by offset: CGSize) {
+        let origin = panel.frame.origin
+        panel.setFrameOrigin(CGPoint(x: origin.x + offset.width, y: origin.y + offset.height))
+    }
+
     func close() {
         guard !isClosed else { return }
         isClosed = true

@@ -27,6 +27,9 @@ public final class ScreenRecorder: ScreenRecording {
         }
     }
 
+    /// Whether the 3-2-1 countdown is running; `stop()` cancels it.
+    public var isCountingDown: Bool { countdown != nil }
+
     /// Elapsed time of the active recording (pauses excluded) as `m:ss`; nil when idle.
     public var elapsedDescription: String? {
         guard isRecording, let session else { return nil }
@@ -36,6 +39,9 @@ public final class ScreenRecorder: ScreenRecording {
     /// Called on the main actor about twice a second while recording with the elapsed
     /// time as `m:ss` (pauses excluded), e.g. for the App's menu bar title.
     public var onElapsedChange: (@MainActor (String) -> Void)?
+
+    /// Called when recording continues without something the user asked for (microphone, camera).
+    public var onNotice: (@MainActor (String) -> Void)?
 
     /// Whether the active recording is paused; false when idle.
     public var isPaused: Bool {
@@ -134,6 +140,7 @@ public final class ScreenRecorder: ScreenRecording {
         guard enabled else { return nil }
         guard await RecordingPermissions.requestCameraAccess() else {
             Log.recording.info("Camera access denied; recording without webcam")
+            onNotice?(String(localized: "Recording without camera: access is off in System Settings.", bundle: .module))
             return nil
         }
         guard let overlay = WebcamOverlay(prefs: prefs) else { return nil }
@@ -164,11 +171,13 @@ public final class ScreenRecorder: ScreenRecording {
         guard options.format == .mp4, options.captureMicrophone else { return options }
         guard #available(macOS 15.0, *) else {
             Log.recording.info("Microphone capture requires macOS 15; recording without microphone")
+            onNotice?(String(localized: "Recording without microphone: it requires macOS 15 or later.", bundle: .module))
             return options.withMicrophone(false)
         }
         let granted = await Self.requestMicrophoneAccess()
         if !granted {
             Log.recording.info("Microphone access denied; recording without microphone")
+            onNotice?(String(localized: "Recording without microphone: access is off in System Settings.", bundle: .module))
         }
         return options.withMicrophone(granted)
     }

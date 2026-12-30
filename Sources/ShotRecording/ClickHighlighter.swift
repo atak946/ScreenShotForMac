@@ -34,6 +34,10 @@ final class ClickHighlighter {
         CGWindowID(window.windowNumber)
     }
 
+    func move(to rect: CGRect) {
+        window.setFrame(rect, display: true)
+    }
+
     func show() {
         window.orderFrontRegardless()
         let global = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in

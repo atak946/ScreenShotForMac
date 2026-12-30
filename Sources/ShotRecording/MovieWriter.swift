@@ -8,6 +8,7 @@ final class MovieWriter: SampleSink, @unchecked Sendable {
     /// Largest frame the H.264 encoder handles; bigger captures switch to HEVC.
     private static let maxH264Width = 4096
     private static let maxH264Height = 2304
+    private static let readyAttempts = 100
 
     private let url: URL
     private let writer: AVAssetWriter
@@ -15,11 +16,14 @@ final class MovieWriter: SampleSink, @unchecked Sendable {
     private let audioInputs: [AudioSource: AVAssetWriterInput]
     private var firstVideoTime: CMTime = .invalid
     private var lastVideoTime: CMTime = .invalid
+    private var lastVideoBuffer: CMSampleBuffer?
+    private let frameDuration: CMTime
     private var lastAudioTimes: [AudioSource: CMTime] = [:]
     private var didLogFailure = false
 
     init(url: URL, width: Int, height: Int, framesPerSecond: Int, audioSources: Set<AudioSource>) throws {
         self.url = url
+        frameDuration = CMTime(value: 1, timescale: CMTimeScale(max(1, framesPerSecond)))
         do {
             writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         } catch {
@@ -67,6 +71,7 @@ final class MovieWriter: SampleSink, @unchecked Sendable {
         guard !lastVideoTime.isValid || CMTimeCompare(time, lastVideoTime) > 0, videoInput.isReadyForMoreMediaData else { return }
         if videoInput.append(buffer) {
             lastVideoTime = time
+            lastVideoBuffer = buffer
         } else {
             logFailureOnce("video append failed")
         }
@@ -97,23 +102,47 @@ final class MovieWriter: SampleSink, @unchecked Sendable {
             throw CaptureError.captureFailed(String(localized: "Movie writing failed: \(reason)", bundle: .module))
         }
         let end = CMTimeCompare(endTime, lastVideoTime) > 0 ? endTime : lastVideoTime
+        await holdLastFrame(until: end)
         videoInput.markAsFinished()
         audioInputs.values.forEach { $0.markAsFinished() }
         writer.endSession(atSourceTime: end)
-        await finishWriting()
+        await writer.finishWritingBridged()
         guard writer.status == .completed else {
             let reason = writer.error?.localizedDescription ?? String(localized: "unknown error", bundle: .module)
             try? FileManager.default.removeItem(at: url)
             throw CaptureError.captureFailed(String(localized: "Movie writing failed: \(reason)", bundle: .module))
         }
+        await mixAudioTracks()
         return max(0, CMTimeSubtract(end, firstVideoTime).seconds)
     }
 
-    /// Bridged by hand: the generated async version of `finishWriting` crashes on macOS 15
-    /// when built with Xcode 26.
-    private func finishWriting() async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            writer.finishWriting { continuation.resume() }
+    /// Frames only arrive when the screen changes. Repeats the last one at the end, otherwise
+    /// the movie would stop at the last change instead of when the user pressed Stop.
+    private func holdLastFrame(until end: CMTime) async {
+        defer { lastVideoBuffer = nil }
+        let time = CMTimeSubtract(end, frameDuration)
+        guard let lastVideoBuffer, CMTimeCompare(time, lastVideoTime) > 0 else { return }
+        do {
+            for _ in 0..<Self.readyAttempts where !videoInput.isReadyForMoreMediaData {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            let timing = CMSampleTimingInfo(duration: frameDuration, presentationTimeStamp: time, decodeTimeStamp: .invalid)
+            guard videoInput.isReadyForMoreMediaData else { return logFailureOnce("not ready for the closing frame") }
+            if try !videoInput.append(CMSampleBuffer(copying: lastVideoBuffer, withNewTiming: [timing])) {
+                logFailureOnce("closing frame append failed")
+            }
+        } catch {
+            Log.recording.error("Closing frame not written: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// The two-track file is complete and playable, so a failed mix only costs compatibility.
+    private func mixAudioTracks() async {
+        guard lastAudioTimes.count > 1 else { return }
+        do {
+            try await AudioMixdown.mergeAudioTracks(in: url, audioSettings: Self.audioSettings)
+        } catch {
+            Log.recording.error("Audio tracks were not mixed: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -139,7 +168,7 @@ final class MovieWriter: SampleSink, @unchecked Sendable {
         Log.recording.error("Movie writer: \(message, privacy: .public) (\(reason, privacy: .public))")
     }
 
-    private static var audioSettings: [String: Any] {
+    static var audioSettings: [String: Any] {
         [
             AVFormatIDKey: kAudioFormatMPEG4AAC,
             AVSampleRateKey: 48000,

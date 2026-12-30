@@ -18,6 +18,8 @@ final class SampleRetimer: Sendable {
         CMClockGetTime(CMClockGetHostTimeClock())
     }
 
+    var isPaused: Bool { state.withLock { $0.isPaused } }
+
     func pause() {
         let now = Self.hostNow()
         state.withLock { state in

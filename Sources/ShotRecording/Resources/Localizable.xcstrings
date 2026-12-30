@@ -111,12 +111,32 @@
         }
       }
     },
+    "Discard": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sil"
+          }
+        }
+      }
+    },
     "Discard Recording": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Kaydı Sil"
+          }
+        }
+      }
+    },
+    "Discard this recording?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu kayıt silinsin mi?"
           }
         }
       }
@@ -167,6 +187,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tıklamaları Vurgula: Açık"
+          }
+        }
+      }
+    },
+    "Keep Recording": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kayda Devam Et"
           }
         }
       }
@@ -287,6 +317,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Duraklat"
+          }
+        }
+      }
+    },
+    "Recording without camera: access is off in System Settings.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamerasız kaydediliyor: Sistem Ayarları'nda izin kapalı."
+          }
+        }
+      }
+    },
+    "Recording without microphone: access is off in System Settings.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofonsuz kaydediliyor: Sistem Ayarları'nda izin kapalı."
+          }
+        }
+      }
+    },
+    "Recording without microphone: it requires macOS 15 or later.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofonsuz kaydediliyor: macOS 15 veya sonrası gerekir."
           }
         }
       }
@@ -427,6 +487,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Film yazıcı video ayarlarını kabul etmedi."
+          }
+        }
+      }
+    },
+    "The recording is paused. Discarding it cannot be undone.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kayıt duraklatıldı. Silerseniz geri alınamaz."
           }
         }
       }

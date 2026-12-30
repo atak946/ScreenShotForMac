@@ -22,8 +22,9 @@ final class RecordingSession {
     }
 
     private static let tickInterval: TimeInterval = 0.5
+    private static let windowPollInterval: TimeInterval = 0.1
 
-    private let target: RecordingTarget
+    private var target: RecordingTarget
     private let options: RecordingOptions
     private let outputURL: URL
     private var border: RecordingBorderWindow?
@@ -34,6 +35,8 @@ final class RecordingSession {
     private var controls: RecordingControls?
     private var capture: StreamCapture?
     private var timer: Timer?
+    private var windowTimer: Timer?
+    private var isUpdatingArea = false
     private var clock = RecordingClock()
     private var continuation: CheckedContinuation<Outcome, Never>?
     private var pendingOutcome: Outcome?
@@ -68,6 +71,7 @@ final class RecordingSession {
             throw error
         }
         startClock()
+        followWindow(plan: plan)
 
         let outcome = await waitForOutcome()
         let endTime = await capture.stop()
@@ -93,6 +97,58 @@ final class RecordingSession {
         tick()
     }
 
+    /// Pauses and asks before throwing the recording away; the button sits next to Stop.
+    private func confirmDiscard() {
+        guard continuation != nil else { return cancel() }
+        let wasPaused = clock.isPaused
+        if !wasPaused { togglePause() }
+        let previousApp = NSWorkspace.shared.frontmostApplication
+
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Discard this recording?", bundle: .module)
+        alert.informativeText = String(localized: "The recording is paused. Discarding it cannot be undone.", bundle: .module)
+        alert.addButton(withTitle: String(localized: "Keep Recording", bundle: .module))
+        alert.addButton(withTitle: String(localized: "Discard", bundle: .module)).hasDestructiveAction = true
+        alert.window.level = .screenSaver
+        NSApp.activate(ignoringOtherApps: true)
+        let response = alert.runModal()
+
+        if let previousApp, previousApp != .current, !previousApp.isTerminated { previousApp.activate() }
+        if response == .alertSecondButtonReturn {
+            cancel()
+        } else if !wasPaused {
+            togglePause()
+        }
+    }
+
+    // MARK: - Window following
+
+    /// Keeps a recorded window in the picture while the user moves it.
+    private func followWindow(plan: CapturePlan) {
+        guard case let .window(windowID) = target.kind else { return }
+        windowTimer = Timer.scheduledTimer(withTimeInterval: Self.windowPollInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateArea(windowID: windowID, plan: plan) }
+        }
+    }
+
+    private func updateArea(windowID: CGWindowID, plan: CapturePlan) {
+        guard !isUpdatingArea, let capture,
+              let frame = PickableWindow.currentFrame(of: windowID),
+              let moved = target.moved(to: frame), moved != target else { return }
+        webcam?.move(by: CGSize(width: moved.rect.minX - target.rect.minX, height: moved.rect.minY - target.rect.minY))
+        border?.move(to: moved)
+        highlighter?.move(to: moved.rect)
+        keystrokes?.move(to: moved.rect)
+        target = moved
+        var movedPlan = plan
+        movedPlan.target = moved
+        isUpdatingArea = true
+        Task { [weak self, movedPlan] in
+            await capture.update(plan: movedPlan)
+            self?.isUpdatingArea = false
+        }
+    }
+
     // MARK: - Lifecycle
 
     private func showOverlays() {
@@ -115,7 +171,7 @@ final class RecordingSession {
         let controls = RecordingControls(actions: RecordingControlActions(
             onStop: { [weak self] in self?.stop() },
             onTogglePause: { [weak self] in self?.togglePause() },
-            onCancel: { [weak self] in self?.cancel() }
+            onCancel: { [weak self] in self?.confirmDiscard() }
         ))
         controls.show(around: target)
         self.controls = controls
@@ -161,6 +217,8 @@ final class RecordingSession {
     private func tearDownUI() {
         timer?.invalidate()
         timer = nil
+        windowTimer?.invalidate()
+        windowTimer = nil
         border?.close()
         border = nil
         highlighter?.close()
