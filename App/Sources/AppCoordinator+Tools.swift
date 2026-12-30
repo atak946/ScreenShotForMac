@@ -48,32 +48,54 @@ extension AppCoordinator {
         runExclusive {
             let options = self.settings.recordingOptions(format: format)
             guard let recording = try await self.recorder.record(options: options) else { return }
-            try self.finishRecording(recording)
+            self.finishRecording(recording)
         }
     }
 
-    private func finishRecording(_ recording: RecordingResult) throws {
-        let (saved, moveError) = moveRecordingToSaveFolder(recording)
-        if settings.historyEnabled {
-            do {
-                try history.addRecording(saved)
-            } catch {
-                Log.app.error("History add failed: \(error.localizedDescription, privacy: .public)")
-            }
-        }
-        let location = (saved.fileURL.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
-        if saved.format == .mp4, settings.openTrimEditorAfterRecording {
-            videoEditor.open(url: saved.fileURL) { [weak self] edited in
-                self?.hud.showHUD(String(localized: "Saved \(edited.lastPathComponent)"))
-            }
-        } else {
+    /// Videos open in the editor first (nothing is saved until the user chooses Save) unless
+    /// that is turned off in Settings; GIFs are always saved right away.
+    private func finishRecording(_ recording: RecordingResult) {
+        guard recording.format == .mp4, settings.openTrimEditorAfterRecording else {
+            let (saved, moveError) = moveRecordingToSaveFolder(recording)
+            addToHistory(saved)
             NSWorkspace.shared.activateFileViewerSelecting([saved.fileURL])
+            if let moveError {
+                hud.showError(moveError)
+            } else {
+                showSavedHUD(for: saved)
+            }
+            return
         }
-        if let moveError {
-            hud.showError(moveError)
-        } else {
-            hud.showHUD(String(localized: "Saved \(saved.fileURL.lastPathComponent) to \(location)"))
+        videoEditor.open(recording) { [weak self] edited in
+            guard let self else { return }
+            let (saved, moveError) = moveRecordingToSaveFolder(edited)
+            if let moveError { throw moveError }
+            addToHistory(saved)
+            showSavedHUD(for: saved)
         }
+    }
+
+    /// Keeps recordings whose editor is still open when the app quits.
+    func saveOpenDrafts() {
+        for recording in videoEditor.unsavedRecordings {
+            let (saved, moveError) = moveRecordingToSaveFolder(recording)
+            if moveError == nil { addToHistory(saved) }
+        }
+    }
+
+    private func addToHistory(_ recording: RecordingResult) {
+        guard settings.historyEnabled else { return }
+        do {
+            try history.addRecording(recording)
+        } catch {
+            Log.app.error("History add failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func showSavedHUD(for recording: RecordingResult) {
+        let folder = recording.fileURL.deletingLastPathComponent().path
+        let location = (folder as NSString).abbreviatingWithTildeInPath
+        hud.showHUD(String(localized: "Saved \(recording.fileURL.lastPathComponent) to \(location)"))
     }
 
     /// Moves the temp recording into the screenshot save folder (unique name, security-scoped

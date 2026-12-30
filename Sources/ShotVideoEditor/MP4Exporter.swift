@@ -1,7 +1,7 @@
 @preconcurrency import AVFoundation
 import ShotCore
 
-/// Trims (and optionally mutes / retimes) a movie into an MP4 via `AVAssetExportSession`.
+/// Joins the kept pieces (optionally muted / retimed) of a movie into an MP4 via `AVAssetExportSession`.
 enum MP4Exporter {
     private static let timescale: CMTimeScale = 600
     private static let pollInterval: Duration = .milliseconds(100)
@@ -23,32 +23,48 @@ enum MP4Exporter {
 
     private static func makeComposition(for request: VideoExportRequest) async throws -> AVComposition {
         let asset = AVURLAsset(url: request.sourceURL)
-        let range = CMTimeRange(
-            start: CMTime(seconds: request.start, preferredTimescale: timescale),
-            end: CMTime(seconds: request.end, preferredTimescale: timescale)
-        )
+        let ranges = request.timeline.segments.map {
+            CMTimeRange(
+                start: CMTime(seconds: $0.start, preferredTimescale: timescale),
+                end: CMTime(seconds: $0.end, preferredTimescale: timescale)
+            )
+        }
         let composition = AVMutableComposition()
         let videoTracks = try await asset.loadTracks(withMediaType: .video)
         guard let video = videoTracks.first else { throw VideoEditorError.unreadable }
-        try await insert(video, range: range, into: composition)
+        try await insert(video, ranges: ranges, into: composition)
         if !request.removesAudio {
             for audio in try await asset.loadTracks(withMediaType: .audio) {
-                try await insert(audio, range: range, into: composition)
+                try await insert(audio, ranges: ranges, into: composition)
             }
         }
         if request.speed != 1 {
-            let full = CMTimeRange(start: .zero, duration: range.duration)
-            composition.scaleTimeRange(full, toDuration: CMTimeMultiplyByFloat64(range.duration, multiplier: 1 / request.speed))
+            let total = ranges.reduce(CMTime.zero) { $0 + $1.duration }
+            let full = CMTimeRange(start: .zero, duration: total)
+            composition.scaleTimeRange(full, toDuration: CMTimeMultiplyByFloat64(total, multiplier: 1 / request.speed))
         }
         return composition
     }
 
-    private static func insert(_ track: AVAssetTrack, range: CMTimeRange, into composition: AVMutableComposition) async throws {
+    private static func insert(
+        _ track: AVAssetTrack,
+        ranges: [CMTimeRange],
+        into composition: AVMutableComposition
+    ) async throws {
         guard let target = composition.addMutableTrack(
             withMediaType: track.mediaType,
             preferredTrackID: kCMPersistentTrackID_Invalid
         ) else { throw VideoEditorError.exportUnavailable }
-        try target.insertTimeRange(range, of: track, at: .zero)
+        // Audio can start later or end earlier than the video; insert only what exists, at its own offset.
+        let available = try await track.load(.timeRange)
+        var cursor = CMTime.zero
+        for range in ranges {
+            let part = range.intersection(available)
+            if part.duration > .zero {
+                try target.insertTimeRange(part, of: track, at: cursor + (part.start - range.start))
+            }
+            cursor = CMTimeAdd(cursor, range.duration)
+        }
         target.preferredTransform = try await track.load(.preferredTransform)
     }
 

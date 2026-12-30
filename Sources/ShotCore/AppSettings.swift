@@ -207,7 +207,7 @@ public final class AppSettings {
         recordHighlightClicks = defaults.bool(forKey: Keys.recordHighlightClicks)
         recordFramesPerSecond = defaults.object(forKey: Keys.recordFPS) as? Int ?? 30
         gifFramesPerSecond = defaults.object(forKey: Keys.gifFPS) as? Int ?? 15
-        openTrimEditorAfterRecording = defaults.bool(forKey: Keys.openTrimEditor)
+        openTrimEditorAfterRecording = defaults.object(forKey: Keys.openTrimEditor) as? Bool ?? true
         historyEnabled = defaults.object(forKey: Keys.historyEnabled) as? Bool ?? true
         historyRetentionDays = defaults.object(forKey: Keys.historyRetention) as? Int ?? 30
         editorCloseAfterSave = defaults.object(forKey: Keys.editorCloseAfterSave) as? Bool ?? true

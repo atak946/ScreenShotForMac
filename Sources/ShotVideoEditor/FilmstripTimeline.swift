@@ -1,8 +1,8 @@
 import ShotCore
 import SwiftUI
 
-/// Thumbnail strip with draggable in / out handles, dimmed outside the trim and a playhead.
-/// Click or drag on the strip to scrub.
+/// Thumbnail strip showing the kept pieces (removed parts are dimmed), trim handles on the
+/// selected piece and a playhead. Click or drag on the strip to scrub and select.
 struct FilmstripTimeline: View {
     let model: VideoEditorModel
 
@@ -17,7 +17,7 @@ struct FilmstripTimeline: View {
             ZStack(alignment: .leading) {
                 thumbnails(width: width)
                 dimming(width: width)
-                trimFrame(width: width)
+                segmentFrames(width: width)
                 playhead(width: width)
                 handle(isIn: true, width: width)
                 handle(isIn: false, width: width)
@@ -50,24 +50,36 @@ struct FilmstripTimeline: View {
         .background(Color.black.opacity(0.6))
     }
 
+    /// Dims everything that is not part of a kept piece.
     private func dimming(width: CGFloat) -> some View {
-        let start = x(model.inPoint, width)
-        let end = x(model.outPoint, width)
+        let segments = model.timeline.segments
+        let starts = [0] + segments.map(\.end)
+        let ends = segments.map(\.start) + [model.duration]
         return ZStack(alignment: .leading) {
-            Rectangle().fill(.black.opacity(0.6)).frame(width: start)
-            Rectangle().fill(.black.opacity(0.6)).frame(width: max(0, width - end)).offset(x: end)
+            ForEach(starts.indices, id: \.self) { index in
+                Rectangle()
+                    .fill(.black.opacity(0.7))
+                    .frame(width: max(0, x(ends[index], width) - x(starts[index], width)))
+                    .offset(x: x(starts[index], width))
+            }
         }
         .allowsHitTesting(false)
     }
 
-    private func trimFrame(width: CGFloat) -> some View {
-        let start = x(model.inPoint, width)
-        let end = x(model.outPoint, width)
-        return RoundedRectangle(cornerRadius: DS.Radius.control, style: .continuous)
-            .strokeBorder(Color.yellow, lineWidth: Self.frameStroke)
-            .frame(width: max(0, end - start), height: Self.height)
-            .offset(x: start)
-            .allowsHitTesting(false)
+    /// Outlines every piece; the selected one gets the thick yellow frame.
+    private func segmentFrames(width: CGFloat) -> some View {
+        let segments = model.timeline.segments
+        return ZStack(alignment: .leading) {
+            ForEach(segments.indices, id: \.self) { index in
+                let isSelected = index == model.selectedIndex
+                let start = x(segments[index].start, width)
+                RoundedRectangle(cornerRadius: DS.Radius.control, style: .continuous)
+                    .strokeBorder(isSelected ? Color.yellow : .white.opacity(0.7), lineWidth: isSelected ? Self.frameStroke : 1)
+                    .frame(width: max(0, x(segments[index].end, width) - start), height: Self.height)
+                    .offset(x: start)
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     private func playhead(width: CGFloat) -> some View {
@@ -80,7 +92,8 @@ struct FilmstripTimeline: View {
     }
 
     private func handle(isIn: Bool, width: CGFloat) -> some View {
-        let position = x(isIn ? model.inPoint : model.outPoint, width)
+        let selected = model.timeline.segments[model.selectedIndex]
+        let position = x(isIn ? selected.start : selected.end, width)
         let origin = isIn ? position : position - Self.handleWidth
         return RoundedRectangle(cornerRadius: 3, style: .continuous)
             .fill(Color.yellow)
@@ -91,8 +104,9 @@ struct FilmstripTimeline: View {
                 DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
                     .onChanged { value in
                         let seconds = time(at: value.location.x, width)
-                        if isIn { model.setInPoint(seconds) } else { model.setOutPoint(seconds) }
+                        if isIn { model.trimStart(to: seconds) } else { model.trimEnd(to: seconds) }
                     }
+                    .onEnded { _ in model.endTrim() }
             )
             .onHover { inside in
                 inside ? NSCursor.resizeLeftRight.push() : NSCursor.pop()

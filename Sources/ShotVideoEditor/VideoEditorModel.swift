@@ -2,7 +2,7 @@
 import Observation
 import ShotCore
 
-/// State of one trim-editor window: playback, trim range and export options.
+/// State of one video-editor window: playback, kept pieces, undo and export options.
 @MainActor
 @Observable
 final class VideoEditorModel {
@@ -13,41 +13,50 @@ final class VideoEditorModel {
         case failed(String)
     }
 
-    static let minimumSpan: Double = 0.1
     private static let thumbnailCount = 14
     private static let thumbnailHeight: CGFloat = 96
     private static let timescale: CMTimeScale = 600
+    private static let replayThreshold = 0.05
     private static let observerInterval = CMTime(value: 1, timescale: 30)
 
-    let sourceURL: URL
+    private struct Snapshot {
+        let timeline: ClipTimeline
+        let selectedIndex: Int
+    }
+
+    let recording: RecordingResult
     let player: AVPlayer
     private(set) var phase: Phase = .loading
-    private(set) var duration: Double = 0
     private(set) var hasAudio = false
     private(set) var thumbnails: [CGImage] = []
     private(set) var currentTime: Double = 0
     private(set) var isPlaying = false
-    private(set) var inPoint: Double = 0
-    private(set) var outPoint: Double = 0
+    private(set) var timeline = ClipTimeline(sourceDuration: 0)
+    private(set) var selectedIndex = 0
+    private var undoStack: [Snapshot] = []
 
     var isMuted = false { didSet { player.isMuted = isMuted } }
     var speed: PlaybackSpeed = .normal { didSet { if isPlaying { player.rate = Float(speed.rawValue) } } }
-    var format: VideoOutputFormat = .mp4 { didSet { if !canOverwrite { saveMode = .copy } } }
+    var format: VideoOutputFormat = .mp4
     var gifFramesPerSecond = 15
     var gifWidth: GIFWidth = .w640
-    var saveMode: VideoSaveMode = .copy
 
     @ObservationIgnored private var timeObserver: Any?
+    @ObservationIgnored private var pendingSeeks = 0
+    @ObservationIgnored private var isTrimming = false
 
-    init(url: URL) {
-        sourceURL = url
-        player = AVPlayer(url: url)
+    init(recording: RecordingResult) {
+        self.recording = recording
+        player = AVPlayer(url: recording.fileURL)
         player.actionAtItemEnd = .pause
     }
 
-    /// Overwriting is only offered when the output keeps the source's file type.
-    var canOverwrite: Bool {
-        sourceURL.pathExtension.lowercased() == format.fileExtension
+    var sourceURL: URL { recording.fileURL }
+    var duration: Double { timeline.sourceDuration }
+
+    /// True when saving can hand over the recording as it is, without re-encoding.
+    var isUnedited: Bool {
+        format == .mp4 && speed == .normal && !isMuted && timeline == ClipTimeline(sourceDuration: duration)
     }
 
     var isExporting: Bool {
@@ -55,7 +64,8 @@ final class VideoEditorModel {
         return false
     }
 
-    var trimmedDuration: Double { max(0, outPoint - inPoint) / speed.rawValue }
+    var editedDuration: Double { timeline.duration / speed.rawValue }
+    var editedTime: Double { timeline.outputTime(atSource: currentTime) / speed.rawValue }
 
     // MARK: - Loading
 
@@ -69,8 +79,7 @@ final class VideoEditorModel {
                 return
             }
             hasAudio = try await !asset.loadTracks(withMediaType: .audio).isEmpty
-            duration = seconds
-            outPoint = seconds
+            timeline = ClipTimeline(sourceDuration: seconds)
             phase = .ready
             installTimeObserver()
         } catch {
@@ -98,31 +107,89 @@ final class VideoEditorModel {
             isPlaying = false
             return
         }
-        if currentTime >= outPoint - 0.05 || currentTime < inPoint {
-            seek(to: inPoint)
+        if currentTime >= timeline.end - Self.replayThreshold {
+            seek(to: timeline.segments[0].start)
         }
         player.rate = Float(speed.rawValue)
         isPlaying = true
     }
 
+    /// Moves the playhead (removed parts are skipped) and selects the piece under it.
     func scrub(to seconds: Double) {
-        seek(to: min(max(seconds, inPoint), outPoint))
-    }
-
-    func setInPoint(_ seconds: Double) {
-        inPoint = min(max(0, seconds), outPoint - Self.minimumSpan)
-        seek(to: inPoint)
-    }
-
-    func setOutPoint(_ seconds: Double) {
-        outPoint = max(min(duration, seconds), inPoint + Self.minimumSpan)
-        seek(to: outPoint)
+        let target = timeline.nearestKept(to: seconds)
+        selectedIndex = timeline.index(at: target) ?? selectedIndex
+        seek(to: target)
     }
 
     private func seek(to seconds: Double) {
         currentTime = seconds
-        player.seek(to: CMTime(seconds: seconds, preferredTimescale: Self.timescale), toleranceBefore: .zero, toleranceAfter: .zero)
+        pendingSeeks += 1
+        let time = CMTime(seconds: seconds, preferredTimescale: Self.timescale)
+        player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            Task { @MainActor in self?.pendingSeeks -= 1 }
+        }
     }
+
+    // MARK: - Editing
+
+    var canSplit: Bool { timeline.canSplit(at: currentTime) }
+    var canDeleteSelection: Bool { timeline.segments.count > 1 }
+    var canUndo: Bool { !undoStack.isEmpty }
+
+    /// Splits the piece under the playhead and selects the part after the cut.
+    func split() {
+        guard phase == .ready, canSplit else { return }
+        pushUndo()
+        timeline = timeline.splitting(at: currentTime)
+        selectedIndex = timeline.index(at: currentTime) ?? selectedIndex
+    }
+
+    func deleteSelection() {
+        guard phase == .ready, canDeleteSelection else { return }
+        pausePlayback()
+        pushUndo()
+        timeline = timeline.removing(at: selectedIndex)
+        selectedIndex = min(selectedIndex, timeline.segments.count - 1)
+        seek(to: timeline.segments[selectedIndex].start)
+    }
+
+    func undo() {
+        guard phase == .ready, let last = undoStack.popLast() else { return }
+        pausePlayback()
+        timeline = last.timeline
+        selectedIndex = last.selectedIndex
+        seek(to: timeline.nearestKept(to: currentTime))
+    }
+
+    func trimStart(to seconds: Double) {
+        beginTrim()
+        timeline = timeline.settingStart(seconds, at: selectedIndex)
+        seek(to: timeline.segments[selectedIndex].start)
+    }
+
+    func trimEnd(to seconds: Double) {
+        beginTrim()
+        timeline = timeline.settingEnd(seconds, at: selectedIndex)
+        seek(to: timeline.segments[selectedIndex].end)
+    }
+
+    /// Ends a handle drag, so the next one becomes its own undo step.
+    func endTrim() {
+        isTrimming = false
+    }
+
+    private func beginTrim() {
+        guard !isTrimming else { return }
+        isTrimming = true
+        pausePlayback()
+        pushUndo()
+    }
+
+    private func pushUndo() {
+        undoStack.append(Snapshot(timeline: timeline, selectedIndex: selectedIndex))
+    }
+
+    // MARK: - Player clock
 
     private func installTimeObserver() {
         timeObserver = player.addPeriodicTimeObserver(forInterval: Self.observerInterval, queue: .main) { [weak self] time in
@@ -131,12 +198,17 @@ final class VideoEditorModel {
     }
 
     private func playerDidAdvance(to seconds: Double) {
-        guard isPlaying else { return }
+        // Clock values from before a pending seek lands are stale.
+        guard isPlaying, pendingSeeks == 0 else { return }
         currentTime = seconds
-        if seconds >= outPoint - 0.01 || player.rate == 0 {
-            player.pause()
-            isPlaying = false
-            seek(to: outPoint)
+        switch timeline.playbackStep(at: seconds) {
+        case let .jump(target):
+            seek(to: target)
+        case .keepPlaying where player.rate != 0:
+            break
+        case .keepPlaying, .finish:
+            pausePlayback()
+            seek(to: timeline.nearestKept(to: seconds))
         }
     }
 
@@ -146,8 +218,7 @@ final class VideoEditorModel {
         VideoExportRequest(
             sourceURL: sourceURL,
             outputURL: outputURL,
-            start: inPoint,
-            end: outPoint,
+            timeline: timeline,
             speed: speed.rawValue,
             removesAudio: isMuted || !hasAudio,
             gifFramesPerSecond: gifFramesPerSecond,
@@ -155,9 +226,22 @@ final class VideoEditorModel {
         )
     }
 
-    func pauseForExport() {
+    func pausePlayback() {
         player.pause()
         isPlaying = false
+    }
+
+    /// Describes the exported file for the history.
+    func makeResult(fileURL: URL) -> RecordingResult {
+        let size = recording.pixelSize
+        let maxWidth = format == .gif ? gifWidth.maxWidth ?? size.width : size.width
+        let scale = size.width > 0 ? min(1, maxWidth / size.width) : 1
+        return RecordingResult(
+            fileURL: fileURL,
+            format: format == .gif ? .gif : .mp4,
+            duration: editedDuration,
+            pixelSize: CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+        )
     }
 
     func setPhase(_ newPhase: Phase) {

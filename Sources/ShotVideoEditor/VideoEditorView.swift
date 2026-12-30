@@ -14,6 +14,7 @@ struct VideoEditorView: View {
     let actions: VideoEditorActions
     @Binding var errorMessage: String?
 
+    static let minimumSize = CGSize(width: 860, height: 480)
     private static let barInset: CGFloat = DS.Space.m
     private static let reservedBarHeight: CGFloat = 132
 
@@ -25,7 +26,7 @@ struct VideoEditorView: View {
                 bottomBar
             }
         }
-        .frame(minWidth: 760, minHeight: 480)
+        .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
         .task { await model.load() }
         .alert(
             Text("Export Failed", bundle: .module),

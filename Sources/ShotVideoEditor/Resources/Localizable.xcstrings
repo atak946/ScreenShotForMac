@@ -31,6 +31,26 @@
         }
       }
     },
+    "Delete Selected Part (⌫)": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçili Parçayı Sil (⌫)"
+          }
+        }
+      }
+    },
+    "Discard": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaydetme"
+          }
+        }
+      }
+    },
     "Export Failed": {
       "localizations": {
         "tr": {
@@ -81,6 +101,16 @@
         }
       }
     },
+    "If you discard it, the recording is deleted.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaydetmezseniz kayıt silinir."
+          }
+        }
+      }
+    },
     "OK": {
       "localizations": {
         "tr": {
@@ -97,16 +127,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Orijinal"
-          }
-        }
-      }
-    },
-    "Overwrite Original": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Orijinalin Üzerine Yaz"
           }
         }
       }
@@ -161,22 +181,12 @@
         }
       }
     },
-    "Save as Copy": {
+    "Save this recording?": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kopya Olarak Kaydet"
-          }
-        }
-      }
-    },
-    "Save mode": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kaydetme modu"
+            "value": "Bu kayıt kaydedilsin mi?"
           }
         }
       }
@@ -187,6 +197,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hız"
+          }
+        }
+      }
+    },
+    "Split at Playhead (⌘B)": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oynatma Çizgisinden Böl (⌘B)"
           }
         }
       }
@@ -251,6 +271,16 @@
         }
       }
     },
+    "Undo (⌘Z)": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geri Al (⌘Z)"
+          }
+        }
+      }
+    },
     "Unknown error": {
       "localizations": {
         "tr": {
@@ -267,16 +297,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Genişlik"
-          }
-        }
-      }
-    },
-    "edited": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "düzenlendi"
           }
         }
       }

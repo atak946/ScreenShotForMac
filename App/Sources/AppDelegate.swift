@@ -18,6 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         urls.forEach { coordinator?.handle($0) }
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        coordinator?.saveOpenDrafts()
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         coordinator?.perform(.openSettings)
         return false

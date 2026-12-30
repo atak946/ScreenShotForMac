@@ -87,7 +87,7 @@ your Mac. There is no account and no telemetry.
 - System audio and microphone, both optional
 - Click highlighting, keystroke display, a webcam bubble and cursor visibility settings
 - Pause, resume and cancel, with an elapsed time display
-- Trim and mute recordings in the built-in video editor
+- Trim, split, cut and mute recordings in the built-in video editor before saving
 
 ### ✏️ Editor
 - Arrows (single or double headed), lines, rectangles, ellipses, text and a pen with smoothing

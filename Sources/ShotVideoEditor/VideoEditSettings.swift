@@ -1,6 +1,6 @@
 import Foundation
 
-/// File type written by the trim editor.
+/// File type written by the video editor.
 enum VideoOutputFormat: String, CaseIterable, Identifiable, Sendable {
     case mp4
     case gif
@@ -36,27 +36,12 @@ enum GIFWidth: Int, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Where the edited file goes.
-enum VideoSaveMode: String, CaseIterable, Identifiable, Sendable {
-    case copy
-    case overwrite
-
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .copy: return String(localized: "Save as Copy", bundle: .module)
-        case .overwrite: return String(localized: "Overwrite Original", bundle: .module)
-        }
-    }
-}
-
 /// Everything an exporter needs, as plain Sendable values.
 struct VideoExportRequest: Sendable {
     let sourceURL: URL
     let outputURL: URL
-    /// Trim range on the source timeline, in seconds.
-    let start: Double
-    let end: Double
+    /// Kept pieces of the source, played back to back.
+    let timeline: ClipTimeline
     let speed: Double
     let removesAudio: Bool
     let gifFramesPerSecond: Int

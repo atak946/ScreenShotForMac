@@ -70,6 +70,7 @@ let package = Package(
         .testTarget(name: "ShotScrollingTests", dependencies: ["ShotScrolling", "ShotTestSupport"]),
         .testTarget(name: "ShotMeasureTests", dependencies: ["ShotMeasure", "ShotTestSupport"]),
         .testTarget(name: "ShotRecordingTests", dependencies: ["ShotRecording", "ShotCore"]),
+        .testTarget(name: "ShotVideoEditorTests", dependencies: ["ShotVideoEditor", "ShotCore"]),
     ],
     swiftLanguageModes: [.v6]
 )

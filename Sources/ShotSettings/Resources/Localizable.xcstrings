@@ -521,6 +521,16 @@
         }
       }
     },
+    "Edit video before saving": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaydetmeden önce videoyu düzenle"
+          }
+        }
+      }
+    },
     "Editor": {
       "localizations": {
         "tr": {
@@ -927,16 +937,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Düzenleyicide aç"
-          }
-        }
-      }
-    },
-    "Open trim editor after recording": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kayıttan sonra kırpma düzenleyicisini aç"
           }
         }
       }
@@ -1451,12 +1451,12 @@
         }
       }
     },
-    "Video recordings open in the trim editor instead of being revealed in Finder.": {
+    "Video recordings open in the editor, where you can trim, split and delete parts. Nothing is saved until you choose Save. When off, recordings are saved right away.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Video kayıtları Finder'da gösterilmek yerine kırpma düzenleyicisinde açılır."
+            "value": "Video kayıtları düzenleyicide açılır; kırpabilir, bölebilir ve parça silebilirsiniz. Siz Kaydet'i seçene kadar hiçbir şey kaydedilmez. Kapalıyken kayıtlar hemen kaydedilir."
           }
         }
       }

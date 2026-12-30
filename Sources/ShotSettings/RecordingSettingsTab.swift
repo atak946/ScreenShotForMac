@@ -77,14 +77,17 @@ struct RecordingSettingsTab: View {
     private var afterRecordingSection: some View {
         Section {
             Toggle(
-                String(localized: "Open trim editor after recording", bundle: .module),
+                String(localized: "Edit video before saving", bundle: .module),
                 isOn: $settings.openTrimEditorAfterRecording
             )
         } header: {
             Text("After Recording", bundle: .module)
         } footer: {
             SettingsFooter(text: String(
-                localized: "Video recordings open in the trim editor instead of being revealed in Finder.",
+                localized: """
+                Video recordings open in the editor, where you can trim, split and delete parts. \
+                Nothing is saved until you choose Save. When off, recordings are saved right away.
+                """,
                 bundle: .module
             ))
         }

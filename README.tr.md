@@ -87,7 +87,7 @@ ne olacağına karar ver: kopyala, kaydet, işaretle, sabitle, yükle ya da bir 
 - Sistem sesi ve mikrofon, ikisi de isteğe bağlı
 - Tıklama vurgusu, tuş vuruşu gösterimi, kamera balonu ve imleç görünürlüğü ayarları
 - Duraklat, devam et ve iptal; geçen süre göstergesiyle
-- Yerleşik video düzenleyicide kırpma ve sesi kapatma
+- Kayıtları kaydetmeden önce yerleşik video düzenleyicide kırpma, bölme, parça silme ve sesi kapatma
 
 ### ✏️ Düzenleyici
 - Ok (tek ya da çift uçlu), çizgi, dikdörtgen, elips, metin ve yumuşatmalı kalem

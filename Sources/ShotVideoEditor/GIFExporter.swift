@@ -2,7 +2,7 @@
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Renders the trimmed range into an animated GIF (frames from `AVAssetImageGenerator`, written with ImageIO).
+/// Renders the kept pieces into an animated GIF (frames from `AVAssetImageGenerator`, written with ImageIO).
 enum GIFExporter {
     private static let timescale: CMTimeScale = 600
     /// Browsers clamp shorter GIF delays.
@@ -10,7 +10,7 @@ enum GIFExporter {
 
     static func export(_ request: VideoExportRequest, progress: @escaping @Sendable (Double) -> Void) async throws {
         let fps = Double(max(1, request.gifFramesPerSecond))
-        let outputDuration = max(0, request.end - request.start) / request.speed
+        let outputDuration = request.timeline.duration / request.speed
         let frameCount = max(1, Int((outputDuration * fps).rounded()))
         let delay = max(minimumDelay, 1 / fps)
 
@@ -29,8 +29,8 @@ enum GIFExporter {
 
         for index in 0..<frameCount {
             try Task.checkCancellation()
-            let sourceSeconds = request.start + Double(index) / fps * request.speed
-            let time = CMTime(seconds: min(sourceSeconds, request.end), preferredTimescale: timescale)
+            let sourceSeconds = request.timeline.sourceTime(atOutput: Double(index) / fps * request.speed)
+            let time = CMTime(seconds: sourceSeconds, preferredTimescale: timescale)
             let image = try await generator.image(at: time).image
             CGImageDestinationAddImage(destination, image, frameProperties)
             progress(Double(index + 1) / Double(frameCount))

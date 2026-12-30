@@ -1,27 +1,28 @@
-import AppKit
 import Foundation
+import ShotCore
 
-/// Opens trim-editor windows for recorded videos (MP4 / MOV; GIF sources are not supported).
+/// Opens editor windows for fresh MP4 recordings that are not saved yet.
 ///
-/// The editor offers in / out trimming on a filmstrip, play / pause (Space), audio removal,
-/// speed (0.5× – 2×) and MP4 or GIF output. Saving writes "<name> (edited).<ext>" next to
-/// the source by default, or overwrites the source, then calls `onSaved` and closes.
+/// The editor offers splitting, deleting and trimming pieces on a filmstrip, undo, play / pause
+/// (Space), audio removal, speed (0.5× – 2×) and MP4 or GIF output. The recording stays a
+/// temporary draft until the user saves or discards it.
 @MainActor
 public final class VideoEditorPresenter {
     private var controllers: [VideoEditorWindowController] = []
 
     public init() {}
 
-    /// Opens (or brings to front) the editor for `url`.
-    public func open(url: URL, onSaved: @escaping @MainActor (URL) -> Void) {
-        let standardized = url.standardizedFileURL
-        if let existing = controllers.first(where: { $0.sourceURL == standardized }) {
-            existing.show()
-            return
-        }
+    /// Recordings in open editors that were neither saved nor discarded.
+    public var unsavedRecordings: [RecordingResult] {
+        controllers.map(\.recording)
+    }
+
+    /// Opens the editor for `recording`. `onSave` moves the finished file to its final place;
+    /// when it throws, the editor stays open and shows the error.
+    public func open(_ recording: RecordingResult, onSave: @escaping @MainActor (RecordingResult) throws -> Void) {
         let controller = VideoEditorWindowController(
-            url: standardized,
-            onSaved: onSaved,
+            recording: recording,
+            onSave: onSave,
             onClose: { [weak self] closed in
                 self?.controllers.removeAll { $0 === closed }
             }
