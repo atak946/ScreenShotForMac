@@ -14,6 +14,7 @@ enum KeyCode {
     static let c: UInt16 = 8
     static let s: UInt16 = 1
     static let z: UInt16 = 6
+    static let o: UInt16 = 31
 }
 
 /// Routes key events to a handler through a local monitor (events delivered to this app,

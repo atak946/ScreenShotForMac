@@ -1,5 +1,6 @@
 import AppKit
 import ShotCore
+import ShotExport
 
 /// Post-capture routing: history, clipboard, Quick Access, editor, export.
 extension AppCoordinator {
@@ -8,8 +9,13 @@ extension AppCoordinator {
         lastCapture = result
         recordInHistory(result)
         if let quickAction = result.quickAction {
-            // Copy / Save picked in the capture overlay: do just that, skip the preview.
-            export(result.image, action: quickAction, source: result)
+            // Picked in the capture overlay: do just that, skip the preview.
+            switch quickAction {
+            case .copy: export(result.image, action: .copy, source: result)
+            case .save: export(result.image, action: .save, source: result)
+            case .saveAs: saveAs(result)
+            case .openInViewer: openInViewer(result)
+            }
             return
         }
         if settings.alsoCopyToClipboard || settings.afterCapture == .copyToClipboard {
@@ -25,6 +31,33 @@ extension AppCoordinator {
         case .saveToFile:
             let url = try exporter.save(result.image, scale: result.scale, context: context(for: result))
             hud.showHUD(String(localized: "Saved \(url.lastPathComponent)"))
+        }
+    }
+
+    /// Asks where to save, then hands focus back to the app the user was in. The overlay leaves
+    /// focus here for the panel; the menu bar still belongs to that app while we are an accessory.
+    func saveAs(_ result: CaptureResult) {
+        export(result.image, action: .saveAs, source: result)
+        if let app = NSWorkspace.shared.menuBarOwningApplication, app != .current {
+            NSApp.yieldActivation(to: app)
+            app.activate()
+        }
+    }
+
+    /// Shows the capture in the default image viewer through a temporary PNG
+    /// (pruned by `DragExporter` after a day).
+    func openInViewer(_ result: CaptureResult) {
+        Task {
+            do {
+                let url = try DragExporter().writeTemporaryPNG(
+                    result.image,
+                    scale: result.scale,
+                    baseName: exporter.suggestedFilename(context: context(for: result))
+                )
+                _ = try await NSWorkspace.shared.open(url, configuration: NSWorkspace.OpenConfiguration())
+            } catch {
+                hud.showError(error)
+            }
         }
     }
 

@@ -7,10 +7,11 @@ import ShotCore
 final class SelectionToolbar: NSView {
     private static let height: CGFloat = 40
     private static let pillHeight: CGFloat = 28
+    private static let chevronWidth: CGFloat = 16
 
     var onCapture: (() -> Void)?
     var onCancel: (() -> Void)?
-    var onQuickAction: ((ExportAction) -> Void)?
+    var onQuickAction: ((CaptureQuickAction) -> Void)?
     var onToolSelected: ((QuickMarkupTool) -> Void)?
     var onCycleColor: (() -> Void)?
     var onUndo: (() -> Void)?
@@ -53,11 +54,26 @@ final class SelectionToolbar: NSView {
             target: self,
             action: #selector(saveClicked)
         )
+        let saveOptions = IconButton(
+            symbol: "chevron.down",
+            tooltip: String(localized: "More Save Options", bundle: .module),
+            width: Self.chevronWidth,
+            pointSize: 9,
+            target: self,
+            action: #selector(saveOptionsClicked(_:))
+        )
+        let view = IconButton(
+            symbol: "photo",
+            tooltip: String(localized: "Open in Image Viewer (⌘O)", bundle: .module),
+            target: self,
+            action: #selector(viewClicked)
+        )
 
-        let stack = NSStackView(views: [sizeLabel] + markup + [cancel, copy, save, capture])
+        let stack = NSStackView(views: [sizeLabel] + markup + [cancel, copy, save, saveOptions, view, capture])
         stack.orientation = .horizontal
         stack.spacing = DS.Space.xs
         stack.setCustomSpacing(DS.Space.s, after: sizeLabel)
+        stack.setCustomSpacing(0, after: save)
         markupViews = markup
         stack.edgeInsets = NSEdgeInsets(top: 0, left: DS.Space.m + DS.Space.xxs, bottom: 0, right: DS.Space.s - DS.Space.xxs)
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -165,6 +181,30 @@ final class SelectionToolbar: NSView {
     @objc
     private func saveClicked() {
         onQuickAction?(.save)
+    }
+
+    /// Menu below the arrow next to Save.
+    @objc
+    private func saveOptionsClicked(_ sender: NSButton) {
+        let menu = NSMenu()
+        let item = menu.addItem(
+            withTitle: String(localized: "Save As…", bundle: .module),
+            action: #selector(saveAsClicked),
+            keyEquivalent: "s"
+        )
+        item.keyEquivalentModifierMask = [.command, .shift]
+        item.target = self
+        menu.popUp(positioning: nil, at: CGPoint(x: 0, y: sender.bounds.maxY + DS.Space.xs), in: sender)
+    }
+
+    @objc
+    private func saveAsClicked() {
+        onQuickAction?(.saveAs)
+    }
+
+    @objc
+    private func viewClicked() {
+        onQuickAction?(.openInViewer)
     }
 
     @objc

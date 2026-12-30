@@ -54,7 +54,7 @@ final class OverlayPresenter {
         }
     }
 
-    func dismiss() {
+    func dismiss(restoringFocus: Bool = true) {
         keyMonitor.stop()
         windows.forEach { window in
             window.orderOut(nil)
@@ -62,7 +62,7 @@ final class OverlayPresenter {
         }
         windows = []
         NSCursor.arrow.set()
-        restoreFocus()
+        if restoringFocus { restoreFocus() }
     }
 
     private func restoreFocus() {

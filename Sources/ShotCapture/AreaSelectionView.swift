@@ -18,7 +18,7 @@ final class AreaSelectionView: OverlayInputView, NSTextFieldDelegate {
         didSet { toolbar.onCancel = onCancel }
     }
 
-    var onQuickAction: ((ExportAction) -> Void)? {
+    var onQuickAction: ((CaptureQuickAction) -> Void)? {
         didSet { toolbar.onQuickAction = onQuickAction }
     }
 

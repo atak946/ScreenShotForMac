@@ -8,6 +8,16 @@ public enum CaptureMode: String, Sendable, CaseIterable, Codable {
     case fullscreen
 }
 
+/// Shortcut picked in the capture overlay instead of the regular after-capture behavior.
+public enum CaptureQuickAction: Sendable, Equatable {
+    case copy
+    case save
+    /// Ask for the location and format in a save panel.
+    case saveAs
+    /// Show the image in the default image viewer (usually Preview).
+    case openInViewer
+}
+
 /// An immutable screenshot produced by a capture service.
 public struct CaptureResult: @unchecked Sendable {
     /// Pixel image at native (backing) resolution.
@@ -20,9 +30,9 @@ public struct CaptureResult: @unchecked Sendable {
     public let capturedAt: Date
     /// Localized name of the frontmost / captured application, if known.
     public let sourceAppName: String?
-    /// Set when the user picked a quick action (Copy / Save) in the capture overlay;
+    /// Set when the user picked a quick action (Copy / Save / Save As / Open in Viewer) in the capture overlay;
     /// the app then performs it directly instead of the after-capture behavior.
-    public let quickAction: ExportAction?
+    public let quickAction: CaptureQuickAction?
 
     public init(
         image: CGImage,
@@ -31,7 +41,7 @@ public struct CaptureResult: @unchecked Sendable {
         mode: CaptureMode,
         capturedAt: Date = Date(),
         sourceAppName: String? = nil,
-        quickAction: ExportAction? = nil
+        quickAction: CaptureQuickAction? = nil
     ) {
         self.image = image
         self.scale = scale
@@ -43,7 +53,7 @@ public struct CaptureResult: @unchecked Sendable {
     }
 
     /// Copy of this result carrying a quick action.
-    public func with(quickAction: ExportAction?) -> CaptureResult {
+    public func with(quickAction: CaptureQuickAction?) -> CaptureResult {
         CaptureResult(
             image: image, scale: scale, screenRect: screenRect, mode: mode,
             capturedAt: capturedAt, sourceAppName: sourceAppName, quickAction: quickAction
