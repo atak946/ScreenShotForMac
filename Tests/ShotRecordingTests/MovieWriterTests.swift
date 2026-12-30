@@ -58,7 +58,11 @@ struct MovieWriterTests {
     private static func audioSample(at time: CMTime, amplitude: Float) throws -> CMSampleBuffer {
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1))
         let count = Int(sampleRate / 10)
-        let values = (0..<count).map { amplitude * sin(Float($0) * 2 * .pi * 440 / Float(sampleRate)) }
+        let radiansPerSample: Double = 2 * Double.pi * 440 / sampleRate
+        let values: [Float] = (0..<count).map { (index: Int) -> Float in
+            let phase = Double(index) * radiansPerSample
+            return amplitude * Float(sin(phase))
+        }
         let size = count * MemoryLayout<Float>.size
         var block: CMBlockBuffer?
         CMBlockBufferCreateWithMemoryBlock(
