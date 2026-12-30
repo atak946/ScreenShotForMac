@@ -7,6 +7,17 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
+### Added
+- Video editor: split at the playhead (⌘B), delete parts (⌫), trim each part separately and undo (⌘Z).
+
+### Changed
+- Video recordings now open in the editor before anything is saved; closing it asks to save or discard. Turn this off in Settings → Recording to save right away.
+
+### Fixed
+- The pause, stop and discard buttons of the recording controls did nothing when clicked, and neither did the options toolbar (camera, microphone, system audio, clicks, keystrokes) shown while choosing the area.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added
@@ -109,7 +120,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Automatic updates via Sparkle, published through GitHub Releases.
 - English and Turkish localization.
 
-[Unreleased]: https://github.com/atak946/ScreenShotForMac/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/atak946/ScreenShotForMac/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/atak946/ScreenShotForMac/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/atak946/ScreenShotForMac/compare/v0.1.5...v0.2.0
 [0.1.5]: https://github.com/atak946/ScreenShotForMac/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/atak946/ScreenShotForMac/compare/v0.1.3...v0.1.4
