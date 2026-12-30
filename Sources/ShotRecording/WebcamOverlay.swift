@@ -74,7 +74,7 @@ final class WebcamOverlay {
         }
         for item in menu.items where item.representedObject is ClosureActionTarget {
             item.target = item.representedObject as? ClosureActionTarget
-            item.action = #selector(ClosureActionTarget.perform(_:))
+            item.action = #selector(ClosureActionTarget.invokeHandler(_:))
         }
         return menu
     }

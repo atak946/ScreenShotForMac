@@ -69,6 +69,7 @@ let package = Package(
         .testTarget(name: "ShotHistoryTests", dependencies: ["ShotHistory", "ShotCore"]),
         .testTarget(name: "ShotScrollingTests", dependencies: ["ShotScrolling", "ShotTestSupport"]),
         .testTarget(name: "ShotMeasureTests", dependencies: ["ShotMeasure", "ShotTestSupport"]),
+        .testTarget(name: "ShotRecordingTests", dependencies: ["ShotRecording", "ShotCore"]),
     ],
     swiftLanguageModes: [.v6]
 )

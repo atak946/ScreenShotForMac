@@ -64,7 +64,7 @@ final class RecordingOptionsToolbar {
                 symbol: "circle",
                 tooltip: "",
                 target: target,
-                action: #selector(ClosureActionTarget.perform(_:))
+                action: #selector(ClosureActionTarget.invokeHandler(_:))
             )
             button.isEnabled = isAvailable(toggle, allowsAudio: allowsAudio)
             buttons[toggle] = button

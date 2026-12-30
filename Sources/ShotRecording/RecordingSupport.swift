@@ -73,8 +73,10 @@ final class ClosureActionTarget: NSObject {
         self.handler = handler
     }
 
+    /// Not named `perform(_:)`: `#selector` would resolve to NSObject's `performSelector:`
+    /// and every click would be lost.
     @objc
-    func perform(_ sender: Any?) {
+    func invokeHandler(_ sender: Any?) {
         handler()
     }
 }

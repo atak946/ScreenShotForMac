@@ -127,7 +127,7 @@ private final class RecordingControlPanel {
     }
 
     private static func makeButton(_ symbol: String, _ tooltip: String, _ target: ClosureActionTarget) -> IconButton {
-        IconButton(symbol: symbol, tooltip: tooltip, target: target, action: #selector(ClosureActionTarget.perform(_:)))
+        IconButton(symbol: symbol, tooltip: tooltip, target: target, action: #selector(ClosureActionTarget.invokeHandler(_:)))
     }
 }
 
