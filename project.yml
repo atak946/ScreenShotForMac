@@ -50,6 +50,10 @@ targets:
       path: App/ScreenShotForMac.entitlements
       properties:
         com.apple.security.app-sandbox: false
+        # Without these the hardened runtime denies access silently and the app never
+        # appears under System Settings > Privacy & Security > Microphone / Camera.
+        com.apple.security.device.audio-input: true
+        com.apple.security.device.camera: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.screenshotformac.ScreenShotForMac
