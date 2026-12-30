@@ -18,6 +18,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         urls.forEach { coordinator?.handle($0) }
     }
 
+    /// An unfinished movie file is unreadable, so a running recording is completed before quitting.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let coordinator, coordinator.recorder.isRecording else { return .terminateNow }
+        Task { @MainActor in
+            await coordinator.finishActiveRecording()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         coordinator?.saveOpenDrafts()
     }

@@ -39,13 +39,13 @@ extension AppCoordinator {
 
     // MARK: - Recording
 
-    /// Same hotkey starts and stops a recording.
+    /// Same hotkey starts and stops a recording, and cancels the countdown.
     func toggleRecording(_ format: RecordingFormat) {
-        if recorder.isRecording {
+        if recorder.isRecording || recorder.isCountingDown {
             recorder.stop()
             return
         }
-        runExclusive {
+        runRecordingFlow {
             let options = self.settings.recordingOptions(format: format)
             guard let recording = try await self.recorder.record(options: options) else { return }
             self.finishRecording(recording)
@@ -72,6 +72,18 @@ extension AppCoordinator {
             if let moveError { throw moveError }
             addToHistory(saved)
             showSavedHUD(for: saved)
+        }
+    }
+
+    /// Stops the active recording and waits until its file is complete and handed over.
+    func finishActiveRecording() async {
+        recorder.stop()
+        while isRecordingFlowActive {
+            do {
+                try await Task.sleep(for: .milliseconds(50))
+            } catch {
+                return
+            }
         }
     }
 

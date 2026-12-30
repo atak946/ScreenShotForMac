@@ -51,6 +51,8 @@ final class AppCoordinator: CommandHandling {
     /// Most recent capture of this session (for "Upload Last Capture"); history is the fallback.
     var lastCapture: CaptureResult?
     private(set) var isBusy = false
+    /// True from choosing the recording area until the finished file is handed over.
+    private(set) var isRecordingFlowActive = false
 
     init(settings: AppSettings = .shared) {
         self.settings = settings
@@ -93,6 +95,7 @@ final class AppCoordinator: CommandHandling {
 
     func start() {
         updater.start()
+        recorder.onNotice = { [weak self] in self?.hud.showHUD($0) }
         let hotkeys = HotkeyManager(handler: self)
         hotkeys.start()
         self.hotkeys = hotkeys
@@ -133,18 +136,33 @@ final class AppCoordinator: CommandHandling {
 
     /// Prevents overlapping overlays when hotkeys are pressed repeatedly.
     func runExclusive(_ work: @escaping @MainActor () async throws -> Void) {
-        guard !isBusy else { return }
+        // Captures work while a recording runs, but not while its area is being chosen.
+        guard !isBusy, !isRecordingFlowActive || recorder.isRecording else { return }
         isBusy = true
         Task { @MainActor in
             defer { isBusy = false }
-            do {
-                try await work()
-            } catch CaptureError.permissionDenied {
-                hud.showError(CaptureError.permissionDenied)
-                capture.requestScreenRecordingPermission()
-            } catch {
-                hud.showError(error)
-            }
+            await perform(work)
+        }
+    }
+
+    /// Runs the recording flow without blocking captures for its whole duration.
+    func runRecordingFlow(_ work: @escaping @MainActor () async throws -> Void) {
+        guard !isBusy, !isRecordingFlowActive else { return }
+        isRecordingFlowActive = true
+        Task { @MainActor in
+            defer { isRecordingFlowActive = false }
+            await perform(work)
+        }
+    }
+
+    private func perform(_ work: @MainActor () async throws -> Void) async {
+        do {
+            try await work()
+        } catch CaptureError.permissionDenied {
+            hud.showError(CaptureError.permissionDenied)
+            capture.requestScreenRecordingPermission()
+        } catch {
+            hud.showError(error)
         }
     }
 }
