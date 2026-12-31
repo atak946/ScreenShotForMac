@@ -40,8 +40,8 @@ struct AreaSelection {
     let surface: SelectionSurface
     /// Set when the user clicked a window / element instead of dragging.
     let window: WindowInfo?
-    /// Copy / Save chosen from the selection toolbar (or ⌘C / ⌘S).
-    var quickAction: ExportAction?
+    /// Copy / Save / Save As / Open in Viewer chosen from the toolbar (or ⌘C / ⌘S / ⇧⌘S / ⌘O).
+    var quickAction: CaptureQuickAction?
     /// Rectangles, arrows, text… drawn on the frozen screen, to burn into the capture.
     var marks: [QuickMark] = []
 }
@@ -246,7 +246,9 @@ final class AreaSelectionController: OverlayInputDelegate {
         case KeyCode.c where event.modifierFlags.contains(.command):
             if case .editing = phase { confirm(.copy) }
         case KeyCode.s where event.modifierFlags.contains(.command):
-            if case .editing = phase { confirm(.save) }
+            if case .editing = phase { confirm(event.modifierFlags.contains(.shift) ? .saveAs : .save) }
+        case KeyCode.o where event.modifierFlags.contains(.command):
+            if case .editing = phase { confirm(.openInViewer) }
         case KeyCode.space:
             isSpaceDown = true
         case KeyCode.tab:
@@ -304,7 +306,7 @@ final class AreaSelectionController: OverlayInputDelegate {
         refresh()
     }
 
-    private func confirm(_ quickAction: ExportAction? = nil) {
+    private func confirm(_ quickAction: CaptureQuickAction? = nil) {
         commitText()
         guard let rect = selection, let index = surfaceIndex, rect.width >= 1, rect.height >= 1 else { return }
         finish(AreaSelection(
@@ -404,7 +406,10 @@ final class AreaSelectionController: OverlayInputDelegate {
     private func finish(_ result: AreaSelection?) {
         guard let continuation else { return }
         self.continuation = nil
-        presenter.dismiss()
+        // The save panel opens right away: handing focus back first would leave it behind the
+        // previous app. A live (timed) selection still has a countdown to run in that app.
+        let opensSavePanel = result?.quickAction == .saveAs && result?.surface.snapshot != nil
+        presenter.dismiss(restoringFocus: !opensSavePanel)
         views = []
         continuation.resume(returning: result)
     }

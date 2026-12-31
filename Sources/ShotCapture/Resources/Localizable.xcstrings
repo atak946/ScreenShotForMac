@@ -61,12 +61,32 @@
         }
       }
     },
+    "More Save Options": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diğer Kaydetme Seçenekleri"
+          }
+        }
+      }
+    },
     "No capturable windows are on screen.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Ekranda yakalanabilecek pencere yok."
+          }
+        }
+      }
+    },
+    "Open in Image Viewer (⌘O)": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Görüntüleyicide Aç (⌘O)"
           }
         }
       }
@@ -97,6 +117,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dikdörtgen"
+          }
+        }
+      }
+    },
+    "Save As…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Farklı Kaydet…"
           }
         }
       }

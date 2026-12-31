@@ -67,7 +67,7 @@ extension CaptureService {
             rect: selection.rect,
             snapshot: snapshot,
             sourceApp: selection.window?.appName ?? sourceApp
-        )
+        ).with(quickAction: selection.quickAction)
     }
 
     private func delayedWindow(seconds: Int, sourceApp: String?) async throws -> CaptureResult? {

@@ -7,6 +7,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Save As… (⇧⌘S) in the arrow menu next to Save in the area-capture toolbar: pick the folder, name and format.
+- Open in Image Viewer (⌘O) in the area-capture toolbar: shows the selection in the default image viewer (usually Preview).
+
+### Fixed
+- Copy and Save picked in the toolbar were ignored for delayed area captures.
+
 ## [0.3.1] - 2026-12-30
 
 ### Fixed

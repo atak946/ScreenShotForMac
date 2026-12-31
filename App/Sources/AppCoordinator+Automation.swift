@@ -20,7 +20,7 @@ extension AppCoordinator {
                 let result = delay > 0
                     ? try await self.capture.captureDelayed(mode, seconds: delay)
                     : try await self.capture.capture(mode)
-                try self.deliver(result, action: action)
+                try await self.deliver(result, action: action)
             }
         case .scrollingCapture:
             perform(.captureScrolling)
@@ -41,8 +41,8 @@ extension AppCoordinator {
     }
 
     /// Routes a capture to an explicit action; nil follows the "after capture" setting.
-    private func deliver(_ result: CaptureResult?, action: AutomationAction?) throws {
-        guard let action else { return try deliver(result) }
+    private func deliver(_ result: CaptureResult?, action: AutomationAction?) async throws {
+        guard let action else { return try await deliver(result) }
         guard let result else { return }
         lastCapture = result
         recordInHistory(result)

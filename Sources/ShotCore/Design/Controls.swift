@@ -12,18 +12,19 @@ public final class IconButton: NSButton {
 
     private var isHovering = false { didSet { updateAppearance() } }
     private var trackingArea: NSTrackingArea?
-    private let side: CGFloat
+    private let contentSize: NSSize
 
     public init(
         symbol: String,
         tooltip: String,
         size: CGFloat = DS.Size.iconButton,
+        width: CGFloat? = nil,
         pointSize: CGFloat = DS.Size.symbolPointSize,
         target: AnyObject?,
         action: Selector?
     ) {
-        side = size
-        super.init(frame: CGRect(x: 0, y: 0, width: size, height: size))
+        contentSize = NSSize(width: width ?? size, height: size)
+        super.init(frame: CGRect(origin: .zero, size: contentSize))
         self.target = target
         self.action = action
         image = NSImage(systemSymbolName: symbol, accessibilityDescription: tooltip)?
@@ -38,8 +39,8 @@ public final class IconButton: NSButton {
         layer?.cornerCurve = .continuous
         translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: size),
-            heightAnchor.constraint(equalToConstant: size),
+            widthAnchor.constraint(equalToConstant: contentSize.width),
+            heightAnchor.constraint(equalToConstant: contentSize.height),
         ])
         updateAppearance()
     }
@@ -47,7 +48,7 @@ public final class IconButton: NSButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    override public var intrinsicContentSize: NSSize { NSSize(width: side, height: side) }
+    override public var intrinsicContentSize: NSSize { contentSize }
     override public func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     public func setSymbol(_ symbol: String, tooltip: String) {
