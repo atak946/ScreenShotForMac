@@ -4,7 +4,7 @@ import ShotExport
 
 /// Post-capture routing: history, clipboard, Quick Access, editor, export.
 extension AppCoordinator {
-    func deliver(_ result: CaptureResult?) throws {
+    func deliver(_ result: CaptureResult?) async throws {
         guard let result else { return }
         lastCapture = result
         recordInHistory(result)
@@ -13,7 +13,7 @@ extension AppCoordinator {
             switch quickAction {
             case .copy: export(result.image, action: .copy, source: result)
             case .save: export(result.image, action: .save, source: result)
-            case .saveAs: saveAs(result)
+            case .saveAs: await saveAs(result)
             case .openInViewer: openInViewer(result)
             }
             return
@@ -36,8 +36,18 @@ extension AppCoordinator {
 
     /// Asks where to save, then hands focus back to the app the user was in. The overlay leaves
     /// focus here for the panel; the menu bar still belongs to that app while we are an accessory.
-    func saveAs(_ result: CaptureResult) {
-        export(result.image, action: .saveAs, source: result)
+    ///
+    /// The modal panel runs from the run loop, not from this task: inside a main-actor task it
+    /// would hold up all other main-actor work, such as stopping a running recording.
+    func saveAs(_ result: CaptureResult) async {
+        await withCheckedContinuation { continuation in
+            RunLoop.main.perform {
+                MainActor.assumeIsolated {
+                    self.export(result.image, action: .saveAs, source: result)
+                    continuation.resume()
+                }
+            }
+        }
         if let app = NSWorkspace.shared.menuBarOwningApplication, app != .current {
             NSApp.yieldActivation(to: app)
             app.activate()
